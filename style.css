@@ -177,3 +177,50 @@ dialog::backdrop{background:#100919ab;backdrop-filter:blur(9px)}
 @media(min-width:560px) and (max-width:800px){.person img{object-position:50% 15%}}
 @media(min-width:801px){.person{height:clamp(96px,12.9vh,158px)}.person img{object-position:center 19%}.actions .secondary{gap:8px;padding-left:8px;padding-right:8px}}
 @media(max-width:800px) and (min-aspect-ratio:1/1){.cover img{object-position:50% 19%}.home{--sheet:175px}.heroName strong{font-size:32px}}
+/* 大厅和心动币钱包 */
+.home .asideHead{gap:8px}.home .asideHead h2 small{letter-spacing:0;font:500 14px Arial;color:#f6cdb2}
+.funds,.balanceLine,.balanceCard,.priceLine,.demoFoot,.forWho,.bill>div,.ledger>div,.receipt,.pack strong,.balanceLine span,.balanceCard>div>div{display:flex;align-items:center}
+.funds{min-height:37px;gap:8px;border:1px solid #ffc98e85;border-radius:30px;background:linear-gradient(120deg,#482733db,#351f2cd9);box-shadow:inset 0 1px #fff1;padding:3px 4px 3px 10px;letter-spacing:0}
+.asideHead .funds b{color:#ffedc4;font-size:16px;min-width:14px}
+.asideHead .addFunds{display:block;color:#692e24;font-size:14px;line-height:27px;padding:0 9px 0 11px;border-radius:20px;background:linear-gradient(135deg,#fff1b5,#fdac7c);font-weight:700}
+span.coin{width:20px;height:20px;flex:none;display:inline-grid;place-items:center;color:#b55c27;border-radius:100%;border:1px solid #ffecac;box-shadow:inset 0 0 0 2px #eba34d,0 2px #b76535,0 0 10px #f8b4533b;background:linear-gradient(130deg,#fff7be 13%,#faca5b 75%);margin-bottom:2px}
+span.coin svg{color:inherit;width:60%;height:60%;filter:drop-shadow(0 1px 0 #ffeea1)}
+.person .sub .cost{color:#f6d2ac;white-space:nowrap}
+.shop{width:min(420px,93vw);max-height:94dvh}
+.shop .panel{background:radial-gradient(ellipse at top right,#83445a52,transparent 50%),linear-gradient(145deg,#41233c,#23172c 62%,#1d1427)}
+.shop .modalhead{margin-bottom:16px}
+.shopHero{height:clamp(112px,21dvh,184px);overflow:hidden;border-radius:16px;position:relative;background:#22162a}
+.shopHero img{width:100%;height:100%;object-fit:cover;object-position:50% 23%}
+.shopHero>div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;background:linear-gradient(90deg,#241029f5,#240e213b 47%,transparent 63%);padding-left:5%;text-shadow:0 1px 6px #1e111c}
+.shopHero strong{font:700 34px var(--serif);letter-spacing:3px}.shopHero small{color:var(--peach);font:12px Georgia;letter-spacing:1.6px}.shopHero span{font-size:13px;color:#ffe8e4}
+.priceLine,.balanceLine,.balanceCard,.demoFoot,.bill>div,.ledger>div{justify-content:space-between;gap:8px}
+.priceLine{margin:16px 0 10px}.priceLine b,.balanceCard b,.balanceLine b,.ledger .credit,.bill strong{color:#ffd89c}
+.priceLine em{font-size:12px;font-weight:400;font-style:normal;margin:0 3px;color:#e2c7d1}
+.balanceLine{border-radius:12px;background:#ffdfb00d;padding:6px 12px;font-size:14px}
+.balanceLine span,.balanceCard>div>div{gap:6px}.balanceLine .plain,.balanceCard .plain,.forWho .plain{color:#ffe0b6;gap:3px}
+.shop .alternative{font-size:13px;color:#decbd9;margin:14px 0;line-height:1.65}
+.demoFoot{padding-top:8px;border-top:1px solid #f8d9e426}.demoFoot small,.demoFoot .plain{font-size:12px}.demoFoot .plain{color:#eacbd9;gap:4px}
+.balanceCard{background:radial-gradient(circle at 92% 120%,#ffcf9840,transparent 56%),linear-gradient(125deg,#773b49,#472638);border-radius:17px;border:1px solid #f7ba854d;padding:14px 16px;color:#fff0c9}
+.balanceCard strong{font-size:31px;line-height:1.4;color:#fff2cb}.balanceCard small{color:#ffe7ca}.balanceCard .coin{height:25px;width:25px}
+.forWho{gap:12px;margin:12px 0 6px;font-size:14px}.forWho .avatar{width:42px;height:42px;object-position:50% 20%}.forWho .plain{margin-left:auto;font-size:13px}
+.packs{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.pack{position:relative;background:#ffffff07;border:1px solid #ffe1eb36;border-radius:14px;flex-direction:column;gap:1px;padding:12px 6px}
+.pack strong{gap:6px;font:700 23px/1.45 Arial;color:#ffedc6}.pack strong small{font-weight:400;color:#ffedc6}.pack>span{font-weight:600;color:#f9dede}
+.pack[aria-pressed="true"]{border-color:#ffb779;background:linear-gradient(125deg,#a7534359,#fa7d6336);box-shadow:inset 0 0 14px #feb17620}
+.pack i{display:grid;place-items:center;width:21px;height:21px;background:#ffca90;border-radius:0 12px 0 12px;position:absolute;right:0;top:0;color:#722d35}.pack i svg{stroke-width:3}
+.shop .primary.wide{margin:4px 0 14px}
+.bill>div,.ledger>div{padding:13px 0;border-bottom:1px solid #fff1}
+.bill strong{font-size:24px}.bill span{color:#cfb9d1}.ledger{max-height:55dvh;overflow:auto}.ledger span:last-child{text-align:right}.ledger small{display:block;margin-top:2px}
+.receipt{flex-direction:column;gap:9px;padding:18px 0 12px}.receipt strong{font-size:26px;color:var(--peach)}.receipt .coin{height:49px;width:49px;box-shadow:inset 0 0 0 4px #e89f53,0 3px #b76535,0 0 32px #f8b45355}
+@media(max-width:800px){
+ .home .asideHead h2{gap:6px}.home .asideHead h2 small{font-size:12px}.home .funds{min-height:33px;gap:6px;padding:3px 3px 3px 8px}.asideHead .funds b{font-size:14px}.asideHead .addFunds{font-size:13px;line-height:25px;padding:0 7px 0 10px}.funds .coin{width:17px;height:17px}
+ .shopHero strong{font-size:29px}.priceLine{font-size:14px}.shopHero span{font-size:12px}
+}
+@media(max-width:360px),(max-height:680px){
+ .shop .panel{padding:14px}.shop .modalhead{margin-bottom:10px}.shop .primary,.shop .secondary{min-height:43px;font-size:15px;padding:9px}
+ .shop .balanceCard{padding:10px}.balanceCard strong{font-size:24px}.balanceCard>div>div{font-size:13px}.balanceCard .plain,.balanceLine,.priceLine,.forWho{font-size:13px}
+ .priceLine{margin:11px 0 7px}.pack{padding:6px}.pack strong{font-size:19px}.pack>span{font-size:14px}.packs{gap:8px}
+ .forWho{gap:7px}.forWho .avatar{width:33px;height:33px}.forWho small,.forWho .plain{font-size:12px}.shop .demoFoot{padding-top:2px}.shop .alternative{font-size:12px;margin:9px 0}
+ .shopHero{height:105px}.shopHero span{font-size:11px}.shopHero strong{font-size:26px}.shopHero small{font-size:10px}
+ .shop .stack{gap:8px;margin-top:10px}.shop .primary.wide{margin:5px 0 9px}
+}

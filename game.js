@@ -20,7 +20,7 @@ const btn=(act,cap,cls='',label='')=>`<button type="button" data-go="${act}" cla
 const pic=(i,j=0)=>'assets/c'+i+'-'+j+'.webp', bodyArt=(i,v)=>'assets/p'+i+'-'+suit(v)+'.webp'
 const avatar=(i,cls='')=>`<img class="avatar ${cls}" alt="${CAST[i].name}" src="${pic(i)}">`
 const pad=i=>String(i).padStart(2,'0')
-const blank=()=>({id:0,users:CAST.map((_,i)=>({open:i<2,v:1,films:[],wins:0,games:0})),game:null,lesson:true,fast:false})
+const blank=()=>({id:0,users:CAST.map((_,i)=>({open:i<2,v:1,films:[],wins:0,games:0})),game:null,lesson:true,fast:false,wallet:{balance:0,records:[]}})
 let preview=new URLSearchParams(location.search).get('demo')==='album'
 let key='mahjong-dates-v3'+(preview?'-sample':''), S, storeOK=true, timer=null, toastTimer, yScroll=0, view='', selected=-1, talkIndex=0, mode='', pending=0
 try{S=JSON.parse(localStorage.getItem(key))}catch{}
@@ -28,6 +28,8 @@ if(!S){
  S=blank()
  if(preview){S.users[0].v=100;S.users[0].films=[0];S.users[2].open=true;S.lesson=false}
 }
+// 旧存档保留解锁和牌桌状态，只补钱包。
+S.wallet??={balance:0,records:[]}
 function save(){try{localStorage.setItem(key,JSON.stringify(S))}catch{if(storeOK){storeOK=false;toast('当前浏览器无法保存，进度仅在本次打开时有效')}}}
 const who=()=>CAST[S.id],user=()=>S.users[S.id],game=()=>S.game
 const names=()=>['你','陆骁',who().name,'周屿']
@@ -38,7 +40,9 @@ function modal(title,html,cls=''){
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
-function close(){mode='';if(dlg.open)dlg.close();dlg.innerHTML='';schedule()}
+function close(keepRoute=false){
+ if(!keepRoute&&/^#(recharge|unlock-270[3-6])$/.test(location.hash))history.replaceState(null,'','#home')
+ shop.order=null;mode='';if(dlg.open)dlg.close();dlg.innerHTML='';schedule()}
 function go(to,replace=false){
  $('#notice').classList.remove('on');close();if(view==='home'&&$('.roster'))yScroll=$('.roster').scrollTop
  if(location.hash!=='#'+to)history[replace?'replaceState':'pushState'](null,'','#'+to)
@@ -54,9 +58,15 @@ function render(){
   else{S.id=game().id;table();return}
  }
  if(view==='album')album()
- else home()
+ else {
+  const match=/^unlock-(270[3-6])$/.exec(route)
+  if(match){S.id=CAST.findIndex(c=>c.room===match[1]);talkIndex=0;save()}
+  home()
+  if(match){$('.person.active').scrollIntoView({block:'nearest'});buy()}
+  if(route==='recharge')wallet()
+ }
 }
-window.addEventListener('popstate',()=>{close();render()})
+window.addEventListener('popstate',()=>{close(true);render()})
 const skip=(label='演示跳过')=>btn('skip',icon('skip',16)+label,'pill skip')
 const help=()=>btn('rules',icon('help',22),'circle','玩法说明')
 const back=(a='home')=>btn(a,icon('back',25),'circle','返回大厅')
@@ -71,10 +81,10 @@ function home(){
  ${btn('say',icon('chat',20)+'<span>'+(talkIndex%2?chatAt(i,u.v).speech:c.line)+'</span>','line')}
  <div class="homeLove">${open?icon('heart',18)+'<b>好感度</b><strong>'+u.v+'</strong><small>/ 100</small>'+bar(u.v)+'<span>'+STAGES[stage(u.v)]+'</span>':icon('lock',16)+'任一搭档首次满好感，可按顺序解锁'}</div>
  </div>
- <aside><div class="asideHead"><h2>${icon('users',22)}选择搭档</h2><span>已解锁　<b>${pad(S.users.filter(x=>x.open).length)}</b> / 06</span></div>
+ <aside><div class="asideHead"><h2>${icon('users',22)}选择搭档 <small>${S.users.filter(x=>x.open).length}/6</small></h2>${walletButton()}</div>
  <div class="roster">${CAST.map((c,k)=>{
   let x=S.users[k]
-  return btn('pick:'+k,`<img src="${pic(k)}" alt=""><span class="name">${c.name} ${k<2?'<small>免费</small>':''}</span><span class="sub">${x.open?icon('heart',14)+' <b>'+x.v+'</b> / 100':icon('lock',13)+' 待解锁'}</span><i>${k===i?icon('check',18):x.open?icon('next'):icon('lock')}</i>`,'person'+(k===i?' active':'')+(!x.open?' locked':''))
+  return btn('pick:'+k,`<img src="${pic(k)}" alt=""><span class="name">${c.name} ${k<2?'<small>免费</small>':''}</span><span class="sub">${x.open?icon('heart',14)+' <b>'+x.v+'</b> / 100':'<span class="cost">¥'+PRICE/RATE+' / '+PRICE+' 心动币</span>'}</span><i>${k===i?icon('check',18):x.open?icon('next'):icon('lock')}</i>`,'person'+(k===i?' active':'')+(!x.open?' locked':''))
  }).join('')}</div>
  <div class="footnote">${icon('sparkle',15)} 首次满好感，解锁下一位搭档</div></aside>
  <div class="actions">${btn('album',icon('film',22)+'约会影集'+(u.films.length?' <small>'+u.films.length+'/4</small>':''),'secondary')}${btn(open?(g&&g.id===i?'resume':'start'):'buy',(open?icon('cards',24):icon('key',22))+(open?g&&g.id===i?'继续对局':u.v===100&&u.films.length<4?'选择约会':'组队开局':'解锁搭档')+icon('next'),'primary')}</div>`
@@ -82,9 +92,92 @@ function home(){
  roster.onscroll=()=>yScroll=roster.scrollTop
 }
 function pick(i){yScroll=$('.roster').scrollTop;S.id=i;talkIndex=0;save();home()}
+const PRICE=120, RATE=10, PACKS=[6,12,24,48]
+const coin='<span class="coin" aria-hidden="true">'+icon('heart',12)+'</span>'
+let shop={target:null,pack:12,order:null}
+function walletButton(){
+ return btn('wallet',coin+'<b>'+S.wallet.balance+'</b><span class="addFunds">充值 ＋</span>','funds','余额 '+S.wallet.balance+' 心动币，去充值')
+}
+function shopHero(id){
+ let c=CAST[id]
+ return `<div class="shopHero"><img src="${pic(id)}" alt="${c.name}"><div><small>ROOM ${c.room}</small><strong>${c.name}</strong><span>${c.job} · ${c.age} 岁</span></div></div>`
+}
 function buy(){
  let c=who(),order=S.users.filter((u,k)=>!u.open&&k<=S.id).length
- modal('解锁'+c.name,`<img class="banner" alt="${c.name}" src="${pic(c.id)}"><p>每有一位搭档首次达到 100 好感，就会按列表顺序解锁一人。还需 ${order} 位搭档满好感即可认识${c.name}。</p><p class="muted">也可以提前单独解锁她。演示支付不会扣款。</p><div class="stack">${btn('pay','模拟支付 ¥12 解锁','primary')}${btn('free',icon('skip')+'跳过支付，直接解锁','secondary')}</div>`)
+ shop.target=c.id;shop.order=null
+ if(user().open)return modal('已解锁'+c.name,shopHero(c.id)+'<p>这位搭档已开放，无需再次购买。</p>'+btn('start','和她组队','primary wide'),'shop')
+ let b=S.wallet.balance,can=b>=PRICE
+ modal('解锁搭档',`${shopHero(c.id)}
+ <div class="priceLine"><strong>单人解锁</strong><b>¥${PRICE/RATE} <em>或</em> ${PRICE} 心动币</b></div>
+ <div class="balanceLine"><span>${coin} 余额 <b>${b}</b> 心动币</span>${btn('refill','去充值 '+icon('next',14),'plain')}</div>
+ <div class="stack payOptions">
+ ${btn(can?'spend':'pay',can?'用 '+PRICE+' 心动币解锁':'¥'+PRICE/RATE+' 直接购买','primary')}
+ ${btn(can?'pay':'refill',can?'¥'+PRICE/RATE+' 直接购买':'还差 '+(PRICE-b)+' 心动币 · 去充值','secondary')}
+ </div>
+ <p class="alternative">再有 ${order} 位搭档首次满好感，即可免费解锁${c.name}。</p>
+ <div class="demoFoot"><small>模拟支付，不会扣款</small>${btn('free',icon('skip',14)+'跳过支付','plain')}</div>`,'shop buySheet')
+}
+function wallet(fromRole=false,choice){
+ if(!fromRole)shop.target=null
+ shop.order=null
+ let c=CAST[shop.target],b=S.wallet.balance,due=PRICE-b
+ shop.pack=choice??(c&&due>0?PACKS.find(x=>x*RATE>=due):12)
+ modal('心动币充值',`<div class="balanceCard"><div><small>当前余额</small><div>${coin}<strong>${b}</strong> 心动币</div></div>${btn('records','收支明细 '+icon('next',14),'plain')}</div>
+ ${c?`<div class="forWho">${avatar(c.id)}<span>解锁${c.name}需 ${PRICE} 币<br><small>${due>0?'还差 '+due+' 币':'余额充足，可直接返回解锁'}</small></span>${btn('buy','返回解锁','plain')}</div>`:''}
+ <div class="priceLine"><strong>选择金额</strong><small>¥1 = ${RATE} 心动币</small></div>
+ <div class="packs">${PACKS.map(x=>`<button type="button" data-go="pack:${x}" aria-pressed="${x===shop.pack}" class="pack"><strong>${coin}${x*RATE}<small>币</small></strong><span>¥${x}</span>${x===shop.pack?'<i>'+icon('check',14)+'</i>':''}</button>`).join('')}</div>
+ <div class="priceLine"><small>充值后余额</small><b>${b+shop.pack*RATE} 心动币</b></div>
+ ${btn('deposit','充值 ¥'+shop.pack+' · 获得 '+shop.pack*RATE+' 币','primary wide')}
+ <div class="demoFoot"><small>仅演示，不会扣款</small>${btn('fastFunds',icon('skip',15)+'跳过支付到账','plain')}</div>`,'shop rechargeSheet')
+}
+function ledger(){
+ let list=S.wallet.records
+ modal('收支明细',`<div class="balanceLine"><span>${coin} 当前余额</span><b>${S.wallet.balance} 心动币</b></div>
+ <div class="ledger">${list.length?list.map(row=>{
+ let d=new Date(row.time),title=row.kind==='deposit'?'充值 ¥'+row.cash:'解锁'+CAST[row.id].name
+ let amount=row.kind==='cash'?'¥'+row.cash:(row.delta>0?'+':'')+row.delta+' 币'
+ return `<div><span><b>${title}</b><small>${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} · ${row.skip?'演示跳过':row.kind==='cash'?'模拟直购':row.kind==='deposit'?'模拟充值':'余额购买'}</small></span><span><b class="${row.delta>0?'credit':''}">${amount}</b><small>余额 ${row.balance} 币</small></span></div>`
+ }).join(''):'<p class="muted">暂无记录。充值或购买搭档后可在这里查看。</p>'}</div>
+ ${btn('backFunds','返回充值','secondary wide')}`,'shop')
+}
+function checkout(kind,skip=false){
+ let id=shop.target,credit=kind==='deposit',use=kind==='spend'
+ if(!credit&&(id!==S.id||user().open))return buy()
+ if(use&&S.wallet.balance<PRICE)return wallet(true)
+ if(credit&&!PACKS.includes(shop.pack))return
+ let cash=credit?shop.pack:use?0:PRICE/RATE,delta=credit?cash*RATE:use?-PRICE:0
+ shop.order={kind,id,cash,delta,skip}
+ if(skip)return settle()
+ modal(credit?'确认充值':'确认购买',`<div class="bill">
+ <div><span>${credit?'到账数量':'解锁搭档'}</span><b>${credit?delta+' 心动币':CAST[id].name}</b></div>
+ <div><span>支付方式</span><b>${use?'心动币余额':'模拟支付'}</b></div>
+ <div><span>支付后余额</span><b>${S.wallet.balance+delta} 心动币</b></div>
+ <div><span>本次支付</span><strong>${use?PRICE+' 心动币':'¥'+cash}</strong></div></div>
+ <p class="muted">${credit?'仅增加演示余额，购买搭档需要单独确认。':'仅解锁所选搭档，初始好感 1 点。'}本次演示不会产生真实扣款。</p>
+ <div class="row">${btn('cancelOrder','取消','secondary')}${btn('settle',use?'确认解锁':'确认模拟支付','primary')}</div>
+ ${btn('settleSkip',icon('skip',14)+'跳过确认，模拟成功','plain wide')}`,'shop')
+}
+function settle(){
+ let o=shop.order
+ if(!o)return
+ shop.order=null
+ let {kind,id,delta}=o,deposit=kind==='deposit'
+ if(!deposit&&(S.id!==id||S.users[id].open))return buy()
+ if(S.wallet.balance+delta<0)return buy()
+ S.wallet.balance+=delta
+ if(!deposit)S.users[id].open=true
+ S.wallet.records.unshift({...o,time:Date.now(),balance:S.wallet.balance})
+ save()
+ if(view==='album')album();else home()
+ if(deposit){
+  let c=CAST[id],remain=PRICE-S.wallet.balance
+  modal('充值成功',`<div class="receipt">${coin}<strong>+${delta} 心动币</strong><span>当前余额 ${S.wallet.balance} 币</span></div>
+  ${c?'<p class="muted">尚未购买'+c.name+'。'+(remain>0?'还差 '+remain+' 心动币。':'余额已足够，返回后可确认解锁。')+'</p>':''}
+  <div class="stack">${btn(c?'buy':'dismiss',c?'返回解锁'+c.name:'完成','primary')}${btn('records','查看收支明细','plain')}</div>`,'shop')
+ }else{
+  let c=CAST[id]
+  modal('已解锁'+c.name,`${shopHero(id)}<p>“${c.talk[0]}”</p><p class="muted">${kind==='cash'?'模拟支付 ¥'+o.cash:'已用 '+PRICE+' 心动币'} · 余额 ${S.wallet.balance} 心动币</p><div class="stack">${btn('start','和'+c.name+'组队开局','primary')}${btn('dismiss','稍后再玩','plain')}</div>`,'shop')
+ }
 }
 function album(){
  const c=who(),u=user(),v=u.v
@@ -318,10 +411,10 @@ function rules(){
  <h3>我方胡牌，奖励叠加</h3>
  <p>四组顺子或刻子加一对将，杠算一组。也可以胡七对。所有人完局 +3，只有我方获胜才加下列奖励。</p>
  <div class="scorelist">${['基础胡牌 +12','自摸 +4','断幺九 +4','碰碰胡 +8','杠上开花 +6','清一色 +10','七对 +12'].map(t=>'<span>'+t+'</span>').join('')}</div>
- <h3>好感达到 100</h3><p>赠送首段约会影片，按序解锁一位搭档。之后先选择锁定的封面，再组队赢一局。重复观看无需重打。</p>${btn('dismiss','知道了','primary wide')}`)
+ <h3>解锁搭档</h3><p>在大厅选择锁定的搭档，花 ¥12 直接购买，或点击「充值」后用 120 心动币解锁。支付仅供演示。也可以通过满好感免费解锁。</p><h3>好感达到 100</h3><p>赠送首段约会影片，按序解锁一位搭档。之后先选择锁定的封面，再组队赢一局。重复观看无需重打。</p>${btn('dismiss','知道了','primary wide')}`)
 }
 function setting(){
- modal('游戏设置',`<p>进度保存在此浏览器${preview?'的独立满好感体验存档中':'中'}。支付仅作界面演示。</p><div class="stack">${btn('auto','AI 出牌速度　'+(S.fast?'快速':'正常'),'secondary')}${btn('reset','重置当前演示进度','secondary')}${btn('dismiss','返回','primary')}</div>`)
+ modal('游戏设置',`<p>进度保存在此浏览器${preview?'的独立满好感体验存档中':'中'}。支付仅作界面演示。</p><div class="stack">${btn('wallet',coin+'充值 · 余额 '+S.wallet.balance+' 心动币','secondary')}${btn('auto','AI 出牌速度　'+(S.fast?'快速':'正常'),'secondary')}${btn('reset','重置当前演示进度','secondary')}${btn('dismiss','返回','primary')}</div>`)
 }
 function rivers(){
  let m=game().m
@@ -355,14 +448,26 @@ function act(a){
  case 'touch':touch(n);break
  case 'river':rivers();break
  case 'buy':buy();break
- case 'pay':case 'free':case 'unlock':{
+ case 'wallet':wallet();break
+ case 'refill':wallet(true);break
+ case 'pack':if(PACKS.includes(n)){wallet(true,n);dlg.querySelector('[data-go="pack:'+n+'"]').focus({preventScroll:true})}break
+ case 'records':ledger();break
+ case 'backFunds':wallet(true,shop.pack);break
+ case 'pay':checkout('cash');break
+ case 'spend':checkout('spend');break
+ case 'deposit':checkout('deposit');break
+ case 'fastFunds':checkout('deposit',true);break
+ case 'settle':settle();break
+ case 'settleSkip':if(shop.order){shop.order.skip=true;settle()}break
+ case 'cancelOrder':{let order=shop.order;shop.order=null;if(order?.kind==='deposit')wallet(true,shop.pack);else buy();break}
+ case 'free':case 'unlock':{
   let id=cmd==='unlock'?n:S.id
-  S.users[id].open=true;save();close();render();toast((cmd==='pay'?'模拟支付完成 · ':'')+'已解锁'+CAST[id].name);break
+  S.users[id].open=true;save();close();render();toast('已解锁'+CAST[id].name);break
  }
  case 'meet':S.id=n;yScroll=0;save();go('home');$('.person.active').scrollIntoView({block:'nearest'});break
  case 'settings':setting();break
  case 'auto':S.fast=!S.fast;save();if(view==='table')table();else setting();break
- case 'reset':modal('重新开始',`<p>将清除当前演示存档内的好感、角色、影片和牌局。此操作不可撤销。</p>${btn('confirm','确认重置','primary wide')}`);break
+ case 'reset':modal('重新开始',`<p>将清除当前演示存档内的好感、角色、影片、牌局、心动币余额和收支明细。此操作不可撤销。</p>${btn('confirm','确认重置','primary wide')}`);break
  case 'confirm':S=blank();yScroll=0;talkIndex=0;save();go('home',true);break
  case 'rules':rules();break
  case 'skip':skips();break

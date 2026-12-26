@@ -12,6 +12,7 @@ const patterns={
  sparkle:'M11 3Q12 12 20 13 12 14 11 22 10 14 2 13 10 12 11 3M19 1v6m-3-3h6',
  users:'M2 20v-2a6 6 0 0 1 12 0v2M8 3a4 4 0 1 1-.01 0M16 4a4 4 0 0 1 0 7M17 13q5 1 5 7',
  menu:'M4 6h16M4 12h16M4 18h16',
+ mute:'M4 9h4l5-5v16l-5-5H4ZM17 9l5 6m0-6-5 6',
  sound:'M2 10v4M7 6v12M12 3v18M17 7v10M22 10v4',
  chat:'M20 4H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4v4l5-4h7a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2ZM7 11h.01M12 11h.01M17 11h.01'
 }
@@ -21,21 +22,23 @@ const pic=(i,j=0)=>'assets/c'+i+'-'+j+'.webp', bodyArt=(i,v)=>'assets/p'+i+'-'+s
 const avatar=(i,cls='')=>`<img class="avatar ${cls}" alt="${CAST[i].name}" src="${pic(i)}">`
 const pad=i=>String(i).padStart(2,'0')
 const blank=()=>({id:0,users:CAST.map((_,i)=>({open:i<2,v:1,films:[],wins:0,games:0})),game:null,lesson:true,fast:false,wallet:{balance:0,records:[]}})
+const trying=new URLSearchParams(location.search).get('demo')==='suman'
+function trial(){let data=blank();data.users[0].v=35;return data}
 let preview=new URLSearchParams(location.search).get('demo')==='album'
 let key='mahjong-dates-v3'+(preview?'-sample':''), S, storeOK=true, timer=null, toastTimer, yScroll=0, view='', selected=-1, talkIndex=0, mode='', pending=0
-try{S=JSON.parse(localStorage.getItem(key))}catch{}
+try{S=trying?trial():JSON.parse(localStorage.getItem(key))}catch{}
 if(!S){
  S=blank()
  if(preview){S.users[0].v=100;S.users[0].films=[0];S.users[2].open=true;S.lesson=false}
 }
 // 旧存档保留解锁和牌桌状态，只补钱包。
 S.wallet??={balance:0,records:[]}
-function save(){try{localStorage.setItem(key,JSON.stringify(S))}catch{if(storeOK){storeOK=false;toast('当前浏览器无法保存，进度仅在本次打开时有效')}}}
+function save(){if(trying)return;try{localStorage.setItem(key,JSON.stringify(S))}catch{if(storeOK){storeOK=false;toast('当前浏览器无法保存，进度仅在本次打开时有效')}}}
 const who=()=>CAST[S.id],user=()=>S.users[S.id],game=()=>S.game
 const names=()=>['你','陆骁',who().name,'周屿']
 function toast(msg){let n=$('#notice');clearTimeout(toastTimer);n.textContent=msg;n.classList.add('on');toastTimer=setTimeout(()=>n.classList.remove('on'),2400)}
 function modal(title,html,cls=''){
- clearTimeout(timer);mode=cls
+ FX.stop();clearTimeout(timer);mode=cls
  dlg.className=cls;dlg.innerHTML=`<section class="panel"><div class="modalhead"><h2>${title}</h2>${btn('dismiss',icon('close',23),'circle','关闭')}</div>${html}</section>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
@@ -49,8 +52,9 @@ function go(to,replace=false){
  render()
 }
 function render(){
- clearTimeout(timer)
+ FX.stop();clearTimeout(timer)
  let route=location.hash.slice(1)
+ if(route==='showcase'){view='showcase';FX.studio();return}
  view=['table','album'].includes(route)?route:'home'
  if(view==='table'){
   if(!game()&&!user().open){S.id=0;save()}
@@ -75,7 +79,7 @@ function home(){
  const c=who(),u=user(),i=S.id,g=game(),open=u.open
  root.className='home'
  root.innerHTML=`<div class="cover"><img src="${pic(i)}" alt="${c.name}"></div>
- <header><h1><img src="assets/logo.webp" alt="爱情公寓麻将"><em>成人版</em></h1><nav>${skip()}${help()}${btn('settings',icon('settings',19),'circle','设置')}</nav></header>
+ <header><h1><img src="assets/logo.webp" alt="爱情公寓麻将"><em>成人版</em></h1><nav>${trying?btn('endTrial','退出试打','pill'):skip()}${help()}${btn('settings',icon('settings',19),'circle','设置')}</nav></header>
  <div class="intro"><div class="room"><i></i> ROOM ${c.room} <i></i></div>
  <div class="heroName"><strong>${c.name}</strong><span>${c.job}　·　${c.age} 岁</span></div>
  ${btn('say',icon('chat',20)+'<span>'+(talkIndex%2?chatAt(i,u.v).speech:c.line)+'</span>','line')}
@@ -252,7 +256,7 @@ function finish(r,sim=false){
   if(win)for(let [k,v] of r.bonus)gain(k,v)
  }
  if(win&&g.target>0&&!u.films.includes(g.target)){u.films.push(g.target);g.film=g.target}
- save();table()
+ save();table();FX.won(r)
 }
 function fake(what){
  close()
@@ -265,9 +269,9 @@ function schedule(){
  let g=game()
  if(view!=='table'||!g||g.done||dlg.open||MJ.ready(g.m))return
  timer=setTimeout(()=>{
-  let m=g.m;MJ.advance(m)
+  let m=g.m,previous=m.recent;MJ.advance(m)
   if(m.phase==='end')finish(m.result)
-  else{save();table()}
+  else{save();table();FX.rival(m,previous)}
  },S.fast?38:g.m.phase==='discard'?490:220)
 }
 function refresh(){
@@ -280,15 +284,20 @@ function useOp(idx){
  let g=game(),m=g.m,o=m.opts[idx];g.feedback=''
  if(!o||!MJ.ready(m)||m.turn!==0||g.done)return
  close()
- let kind=o.kind
+ let kind=o.kind,before=user().v
  MJ.perform(m,0,o)
+ // 补牌与杠在同一轮渲染内结算，跳过动画不再触发摸牌。
+ if(m.phase==='supplement')MJ.advance(m)
  if(kind!=='胡'){
   if(user().v<100)gain(kind+' · '+MJ.name(o.t),values[kind])
-  g.tone=who().tone+' · '+kind+(g.begin!==100?' +'+values[kind]:'')
+  g.tone=who().tone+' · '+(kind==='杠'?'明杠':kind)+(before<100?' +'+(user().v-before):'')
   g.speech=({吃:'接得漂亮。咱俩果然合拍。',碰:'碰到一块了。你也在等这张？',杠:'好一手！看看补进来什么牌。',补杠:'凑齐了！这次可别放跑它。',暗杠:'你藏得真好，连我都没猜到。'})[kind]
-  if(g.begin<100)g.speech=chatAt(S.id,user().v).speech
+  g.face=FX.react(kind,user().v,before)
+  if(S.id===0&&kind==='杠')g.speech='这张，等很久了吧？'
+  if(stage(user().v)>stage(before)||S.id!==0&&g.begin<100)g.speech=chatAt(S.id,user().v).speech
  }
  refresh()
+ if(kind!=='胡'&&!g.done)FX.played(o,before)
 }
 function chooseOp(kind){
  let m=game().m
@@ -317,6 +326,7 @@ function touch(k){
  g.tone=(ok?who().tone+' · '+['客气','轻快','含笑','耳语','害羞','亲昵'][s]:'嗔怪 · '+LEVELS[k]+' 好感开放')
  g.speech=ok?touchText[k][s]:'讨厌，等你赢了我再说吧。'
  if(ok&&g.lastTouch===k&&g.repeat!==true){g.speech=who().talk[s];g.repeat=true}else g.repeat=false
+ g.face=ok?[1,2,2,5,2,5][k]:4
  g.lastTouch=k;save();close();table()
 }
 function moments(){
@@ -341,7 +351,7 @@ function board(){
  let hint=react?names()[m.last.from]+' 打出 '+MJ.name(m.last.t):able?(selected<0?'轮到你出牌':'打出 '+MJ.name(mine.h[selected])):names()[m.turn]+(m.phase==='discard'?' 正在选牌':' 摸牌中…')
  if(able&&selected>=0){let h=mine.h.slice();h.splice(selected,1);let w=MJ.wait(h,mine.m);if(w.length)hint='听 '+w.map(MJ.name).join('、')}
  let seats=[3,2,1].map(p=>`<div class="seat ${p===2?'partner':''} ${p===m.turn?'turn':''}"><b>${p===2?'搭档':'对手'} · ${names()[p]}</b><div>${river(m.seats[p].r,5)||'<small>暂无弃牌</small>'}</div></div>`).join('')
- return `<div class="felt"><div class="tableinfo"><span>${target>0?'挑战 · '+who().films[target][0]:m.teaching?'初遇局 · 2V2':'双人组队 · 2V2'}</span><span>余牌 <b>${m.wall.length}</b></span>${btn('river','全部牌河 '+icon('next',14),'plain')}</div>
+ return `<div class="felt"><div class="tableinfo"><span>${target>0?'挑战 · '+who().films[target][0]:trying?'苏曼试打局':m.teaching?'初遇局 · 2V2':'双人组队 · 2V2'}</span><span>余牌 <b>${m.wall.length}</b></span>${btn('river','全部牌河 '+icon('next',14),'plain')}</div>
  <div class="seats">${seats}</div>
  <div class="played">${sets(mine)||'<span>我的弃牌</span>'}<div>${river(mine.r,5)}</div></div>
  <div class="move"><strong>${hint}</strong><div>${ops}${react?btn('pass','过','quiet'):able?btn('hint','提示','quiet')+btn('discard','出牌','op send'+(selected===-1?' dim':'')):''}</div></div>
@@ -354,12 +364,12 @@ function table(){
  let next=s<5?LEVELS[s+1]+' 点解锁 '+GIFTS[s+1]+' · 差 '+(LEVELS[s+1]-v)+' 点':g.target>0?'本局胜利解锁《'+c.films[g.target][0]+'》':'倾心已达成 · 约会影集 '+u.films.length+' / 4'
  if(g.done){result();return}
  root.innerHTML=`<header>${back()}<div class="love"><div>${icon('heart',19)}<b>${c.name}</b> <span>好感度 <strong>${v}</strong> / 100</span><i>${STAGES[s]}</i></div>${bar(v)}${btn('moments',next+icon('next',14),'ahead')}</div>${skip('跳过')}</header>
- <div class="stage"><div class="figure"><img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">
+ <div class="stage"><div class="figure"><img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">${S.id===0?FX.mask(v,g.face):''}
  ${[2,4,3,5,v<20?0:1].map((k,j)=>btn('touch:'+k,'','zone z'+j,touchNames[k])).join('')}</div>
- <button class="bubble" data-go="chat"><b>${g.tone} ${icon('chat',13)}</b><p>${g.speech}</p>${g.feedback?'<small>'+g.feedback+'</small>':''}</button>
- <div class="interact">${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}</div>
+ <button class="bubble${S.id===0?' with-face':''}" data-go="chat">${S.id===0?FX.portrait(g.face):''}<b>${g.tone} ${icon('chat',13)}</b><p>${g.speech}</p>${g.feedback?'<small>'+g.feedback+'</small>':''}</button>
+ <div class="interact">${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
  </div>${board()}`
- schedule()
+ FX.preferences();schedule()
 }
 function result(){
  let g=game(),u=user(),r=g.result,w=r.p===0||r.p===2,f=g.film
@@ -367,7 +377,8 @@ function result(){
  let line=(g.sim?'演示结算 · ':'')+(r.p===-1?'牌墙已空':names()[r.p]+(r.from===r.p||r.bonus.some(b=>b[0]==='自摸')?'自摸':'胡牌'))+(r.p===2?'':'　·　搭档 '+who().name)
  let unlocked=f>=0?btn('film:'+f,`<img alt="" src="${pic(S.id,f)}"><span>新影片已收藏<b>${who().films[f][0]}</b></span>${icon('play',25)}`,'prize'):''
  root.innerHTML=`<div class="end"><section class="panel"><div class="modalhead">${back()}<b>${g.target>0?'约会挑战':'牌局结算'}</b>${btn('home','跳过 '+icon('skip',14),'plain')}</div>
- <div class="outcome ${w?'won':''}"><h2>${title}</h2><span>${line}</span></div>
+ ${r.p>=0?'<div class="victory-box">'+(S.id===0?FX.portrait(w?1:4):avatar(S.id)):S.id===0?FX.portrait(5,'draw-face'):''}
+  <div class="outcome ${w?'won':''}"><h2>${title}</h2><span>${line}</span></div>${r.p>=0?'</div>':''}
  ${r.h?`<div class="reveal">${[...r.h,...g.m.seats[r.p].m.flatMap(b=>b.tiles)].map(t=>tile(t,'tiny')).join('')}</div>`:''}
  <div class="points">${icon('heart')} 好感度　${g.begin} → ${u.v}<b>${g.begin===100?'已满':'+'+(u.v-g.begin)}</b></div>
  ${g.scores.length?'<div class="scorelist">'+g.scores.map(([k,x])=>'<span>'+k+' +'+x+'</span>').join('')+'</div>':''}
@@ -382,13 +393,16 @@ function skips(){
  let active=view==='table'&&game()&&!game().done,idx=S.users.findIndex(x=>!x.open)
  modal('演示跳过',`<p>${who().name} · ${user().open?'好感 '+user().v+' / 100':'待解锁'}${preview?' · 独立体验存档':''}</p>
  <div class="stack">
- ${active&&user().v<100?btn('plus','好感 +1 · 预览逐点对白','secondary'):''}
+  ${btn('fx:visit',icon('sparkle')+'苏曼 · 表情与牌桌演出','secondary')}
+  ${trying?btn('fx:try','重试明杠 · 回到 35 好感','secondary')+btn('endTrial','退出试打 · 返回原存档','secondary'):''}
+  ${FX.settings()}
+  ${active&&user().v<100?btn('plus','好感 +1 · 预览逐点对白','secondary'):''}
  ${active?btn('win','直接赢下本局','primary')+'<div class="row">'+btn('mate','搭档胡牌','secondary')+btn('lose','模拟失败','secondary')+btn('draw','模拟流局','secondary')+'</div>':''}
  ${!user().open?btn('free','直接解锁'+who().name,'primary'):user().v<100?btn('nextLevel','跳至下一阶段 · '+LEVELS[stage(user().v)],'secondary')+btn('max','好感直达 100 · 赠送首段影片','secondary'):btn('album','前往约会影集','secondary')}
  ${idx>=0?btn('unlock:'+idx,'解锁下一位 · '+CAST[idx].name,'secondary'):''}
  ${user().open?btn('lesson','重发可吃、碰、杠的开场牌','secondary'):''}
  ${active?btn('random','跳过开场 · 随机发牌','secondary'):''}
- </div><p class="muted">跳过会保存进度。重新发牌会结束当前牌局，保留已获得的好感。</p>`)
+ </div><p class="muted">${trying?'试打进度仅本次有效。':'跳过会保存进度。'}重新发牌会结束当前牌局，保留已获得的好感。</p>`)
 }
 function jump(max,one=false){
  if(!user().open||user().v===100)return
@@ -396,7 +410,7 @@ function jump(max,one=false){
  let g=game(),same=g&&g.id===S.id
  let message=earn(d,same?g:null)
  if(same){
-  g.scores.push(['演示跳过',d]);g.feedback=message;Object.assign(g,chatAt(S.id,user().v))
+  g.scores.push(['演示跳过',d]);g.feedback=message;g.face=FX.react('',user().v,v);Object.assign(g,chatAt(S.id,user().v))
  }
  save();close();render()
  if(user().v===100){
@@ -414,7 +428,7 @@ function rules(){
  <h3>解锁搭档</h3><p>在大厅选择锁定的搭档，花 ¥12 直接购买，或点击「充值」后用 120 心动币解锁。支付仅供演示。也可以通过满好感免费解锁。</p><h3>好感达到 100</h3><p>赠送首段约会影片，按序解锁一位搭档。之后先选择锁定的封面，再组队赢一局。重复观看无需重打。</p>${btn('dismiss','知道了','primary wide')}`)
 }
 function setting(){
- modal('游戏设置',`<p>进度保存在此浏览器${preview?'的独立满好感体验存档中':'中'}。支付仅作界面演示。</p><div class="stack">${btn('wallet',coin+'充值 · 余额 '+S.wallet.balance+' 心动币','secondary')}${btn('auto','AI 出牌速度　'+(S.fast?'快速':'正常'),'secondary')}${btn('reset','重置当前演示进度','secondary')}${btn('dismiss','返回','primary')}</div>`)
+ modal('游戏设置',`<p>${trying?'试打进度仅本次有效':preview?'进度保存在此浏览器的独立满好感体验存档中':'进度保存在此浏览器中'}。支付仅作界面演示。</p><div class="stack">${FX.settings()}${btn('wallet',coin+'充值 · 余额 '+S.wallet.balance+' 心动币','secondary')}${btn('auto','AI 出牌速度　'+(S.fast?'快速':'正常'),'secondary')}${trying?btn('endTrial','退出试打 · 返回原存档','secondary'):btn('reset','重置当前演示进度','secondary')}${btn('dismiss','返回','primary')}</div>`)
 }
 function rivers(){
  let m=game().m
@@ -422,7 +436,10 @@ function rivers(){
 }
 function act(a){
  let [cmd,val]=a.split(':'),n=Number(val)
+ FX.stop()
  switch(cmd){
+ case 'fx':FX.act(val);break
+ case 'endTrial':{const u=new URL(location.href);u.searchParams.delete('demo');u.hash='home';location.href=u.href;break}
  case 'toggle':{let t=$('video');if(t.paused)t.play().catch(()=>{});else t.pause();break}
  case 'home':case 'album':go(cmd);break
  case 'pick':pick(n);break
@@ -443,7 +460,7 @@ function act(a){
   let g=game(),c=chatAt(S.id,user().v);g.feedback=''
   if(g.speech===c.speech){g.speech=who().talk[stage(user().v)];if(c.speech===g.speech)g.speech=who().line;g.tone=who().tone}
   else Object.assign(g,c)
-  save();table();break
+  g.face=[0,2,1,5,2,1][stage(user().v)];save();table();break
  }
  case 'touch':touch(n);break
  case 'river':rivers();break
@@ -477,7 +494,7 @@ function act(a){
  case 'act':chooseOp(val);break
  case 'op':useOp(n);break
  case 'hint':suggest();break
- case 'pass':close();MJ.pass(game().m);refresh();break
+ case 'pass':close();MJ.pass(game().m);refresh();if(!game().done)FX.rival(game().m);break
  case 'tile':select(n);break
  case 'discard':if(selected>=0)select(selected);else toast('先选一张手牌，或点提示');break
  }

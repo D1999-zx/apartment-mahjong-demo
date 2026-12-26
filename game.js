@@ -1,5 +1,7 @@
 const $=s=>document.querySelector(s), root=$('#page'), dlg=$('#overlay')
 const patterns={
+ lens:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5m-5-3a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+ pause:'M8 5v14M16 5v14',
  heart:'M12 21 3.8 13C-3 5 6 0 12 6 18 0 27 5 20.2 13Z',
  film:'M3 4h18v16H3z M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4M7 12h10',
  lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 14v3',
@@ -364,7 +366,7 @@ function table(){
  let next=s<5?LEVELS[s+1]+' 点解锁 '+GIFTS[s+1]+' · 差 '+(LEVELS[s+1]-v)+' 点':g.target>0?'本局胜利解锁《'+c.films[g.target][0]+'》':'倾心已达成 · 约会影集 '+u.films.length+' / 4'
  if(g.done){result();return}
  root.innerHTML=`<header>${back()}<div class="love"><div>${icon('heart',19)}<b>${c.name}</b> <span>好感度 <strong>${v}</strong> / 100</span><i>${STAGES[s]}</i></div>${bar(v)}${btn('moments',next+icon('next',14),'ahead')}</div>${skip('跳过')}</header>
- <div class="stage"><div class="figure"><img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">${S.id===0?FX.mask(v,g.face):''}
+ <div class="stage"><div class="figure">${S.id===0?FX.body(v,g.face):`<img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">`}
  ${[2,4,3,5,v<20?0:1].map((k,j)=>btn('touch:'+k,'','zone z'+j,touchNames[k])).join('')}</div>
  <button class="bubble${S.id===0?' with-face':''}" data-go="chat">${S.id===0?FX.portrait(g.face):''}<b>${g.tone} ${icon('chat',13)}</b><p>${g.speech}</p>${g.feedback?'<small>'+g.feedback+'</small>':''}</button>
  <div class="interact">${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>

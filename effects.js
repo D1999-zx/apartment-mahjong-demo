@@ -6,6 +6,7 @@ const FX = (()=>{
  const dress=['日常','滑肩','红裙']
  const media=window.matchMedia('(prefers-reduced-motion: reduce)')
  let prefs={mute:false,reduce:false},clip=null,expires,labMood=0,outfit=0,line=lines[0],returnTo='home'
+ let sequence=null,whole=false,special=false
  try{Object.assign(prefs,JSON.parse(localStorage.getItem('mahjong-fx-1')))}catch{}
  const quiet=()=>media.matches||prefs.reduce||navigator.deviceMemory<=1
  const audioFiles=Object.fromEntries(codes.map(k=>{
@@ -13,10 +14,11 @@ const FX = (()=>{
   let sound=new Audio();sound.preload='auto';sound.src=typeof DATA==='undefined'?file:DATA[file]
   return [k,sound]
  }))
- // 任一表情层加载失败时显示已有静态立绘，牌局继续。
- for(const part of ['2701-portrait','2701-brow','2701-eyes','2701-lips','fx-type']){
+ // 按整张图集解码。缺图时保持旧的完整静态图，避免出现不完整的面孔。
+ for(const part of ['fx-type',...[0,1,2].flatMap(i=>['suman-scene-'+i,'suman-pose-'+i])]){
   const im=new Image(),path='assets/'+part+'.webp'
-  im.onerror=()=>document.documentElement.classList.add(part==='fx-type'?'no-type':'fx-fallback')
+  im.onerror=()=>document.documentElement.classList.add(part==='fx-type'?'no-type':'missing-'+part)
+  im.onload=()=>document.documentElement.classList.add('ready-'+part)
   im.src=typeof DATA==='undefined'?path:DATA[path]
  }
  const speaker=()=>icon(prefs.mute?'mute':'sound',17)+(prefs.mute?'静音':'音效')
@@ -30,6 +32,12 @@ const FX = (()=>{
  }
  function stop(){
   clearTimeout(expires)
+  if(sequence!==null){
+   clearInterval(sequence);sequence=null
+   const button=$('.tour')
+   if(button){button.dataset.go='fx:tour';button.innerHTML=icon('play',12)+'连播'}
+  }
+  if(special){special=false;if($('.model'))updateScene()}
   if(clip){clip.pause();clip.currentTime=0;clip=null}
   document.querySelectorAll('.burst,.skipfx,.last-look').forEach(e=>e.remove())
   document.querySelectorAll('.glance,.change-look').forEach(e=>e.classList.remove('glance','change-look'))
@@ -37,12 +45,14 @@ const FX = (()=>{
  media.addEventListener('change',()=>{stop();preferences()})
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
  window.addEventListener('pagehide',stop)
- // 生成的三张透明图集共用 3×3 网格。眼部有独立的闭眼帧，不改嘴部。
- function face(i,cls=''){
-  return '<span class="expression '+cls+'" style="--mx:'+i%3*50+'%;--my:'+Math.floor(i/3)*50+'%" role="img" aria-label="苏曼 · '+moods[i]+'"><i class="brow"></i><i class="eyes"></i><i class="lips"></i></span>'
+ // 一次只绘制一幅完整画稿。立绘、对白特写和头像共用同一组造型及情绪编号。
+ const row=i=>(i/3*100)+'%'
+ function art(i,d,cls,full=false){
+  const x=i%3*50+'%',y=full?Math.floor(i/3)*100+'%':row(Math.floor(i/3))
+  return '<span role="img" aria-label="苏曼 · '+dress[d]+' · '+moods[i]+'" data-mood="'+i+'" data-look="'+d+'" class="expression look'+d+' mood'+i+' '+cls+'" style="--mx:'+x+';--my:'+y+'"><span class="paint"></span></span>'
  }
- const mask=(v,i=0)=>face(i,'mask look'+suit(v))
- const portrait=(i=0,cls='')=>face(i,'portrait '+cls)
+ const body=(v,i=0)=>art(i,suit(v),'pose',true)
+ const portrait=(i=0,cls='',d=suit(user().v))=>art(i,d,'portrait '+cls)
  const moodAfter=(kind,v,before)=>before<80&&v>=80?2:kind==='吃'?1:kind==='碰'?3:before<40&&v>=40?1:3
  function react(kind,v,before){
   let idx=moodAfter(kind,v,before)
@@ -83,7 +93,7 @@ const FX = (()=>{
     const figure=host.querySelector('.figure')||host.querySelector('.model')
     if(figure){
      figure.classList.add('change-look')
-     figure.insertAdjacentHTML('beforeend','<span class="last-look"><img alt="" src="'+bodyArt(0,from*40)+'">'+mask(from*40,7)+'</span>')
+     figure.insertAdjacentHTML('beforeend','<span class="last-look">'+body(from*40,2)+'</span>')
     }
    }
    if(n===2||n===0)host.classList.add('glance')
@@ -106,27 +116,69 @@ const FX = (()=>{
   let b=m.seats[o.p].m.findLast(b=>b.kind===o.kind&&b.tiles.includes(o.t))
   if(b)burst({kind:o.kind,tiles:b.tiles,actor:names()[o.p],ai:true})
  }
+ function sceneArt(){
+  return whole?body(outfit*40,labMood):art(labMood,outfit,'closeup')
+ }
  function studio(){
-  const v=outfit*40
   root.className='studio'
   const slot=(value,label,active,cls='')=>btn('fx:'+value,label,cls+(active?' chosen':''))
   root.innerHTML=`<div class="studio-wrap">
    <header>${btn('fx:leave',icon('back',24),'circle','返回')}<b>牌桌演出</b><nav>${controls()}</nav></header>
    <div class="studio-scene">
-    <div class="model"><img src="${bodyArt(0,v)}" alt="苏曼 · ${dress[outfit]}">${mask(v,labMood)}</div>
+    <button type="button" class="model${whole?' whole':''}" data-go="fx:smile" aria-label="轻触苏曼，看她眨眼回应">${sceneArt()}</button>
+    <div class="lens">${btn('fx:zoom',icon('lens',17)+(whole?'近景':'全身'))}</div>
     <div class="looks">${dress.map((d,i)=>slot('dress'+i,d,i===outfit)).join('')}</div>
-    <div class="studio-caption">${portrait(labMood)}<div><b>苏曼 <span>·　${moods[labMood]}</span></b><p>${line}</p></div></div>
+    <div class="studio-caption"><div><b>苏曼 <span>·　${moods[labMood]}</span></b><p>${line}</p></div></div>
    </div>
    <section class="console">
-    <h2>独立表情 <small>01 — 06</small></h2>
-    <div class="moods">${moods.slice(0,6).map((name,i)=>slot('mood'+i,portrait(i,'swatch')+name,labMood===i)).join('')}</div>
+    <h2>独立表情 ${btn('fx:tour',icon('play',12)+'连播','tour')}</h2>
+    <div class="moods">${moods.slice(0,6).map((name,i)=>slot('mood'+i,portrait(i,'swatch',outfit)+name,labMood===i)).join('')}</div>
     <h2>牌局反馈 <small>点击重播</small></h2>
     <div class="cues">${titles.map((name,i)=>btn('fx:cue'+i,glyph(i)+'<span>'+['顺子 +2','刻子 +3','明杠 +5','我方胡牌'][i]+'</span>',codes[i],name)).join('')}</div>
     <div class="variations">${['暗杠 +6','补杠 +2','搭档胡','对手胡'].map((v,i)=>btn('fx:cue'+(i+4),v)).join('')}</div>
     ${btn('fx:try',icon('cards',21)+'试打明杠　35 → 40 好感'+icon('next',17),'primary wide')}
     <small>试打使用独立进度，不会改变原牌局</small>
    </section></div>`
+  syncChoices()
   preferences()
+ }
+ function syncChoices(){
+  for(const b of document.querySelectorAll('.looks button,.moods button'))b.setAttribute('aria-pressed',b.classList.contains('chosen'))
+  $('.model').setAttribute('aria-label',whole?'轻触苏曼，看她挥手回应':'轻触苏曼，看她眨眼回应')
+ }
+ function updateScene(){
+  const hero=$('.model')
+  hero.classList.toggle('whole',whole)
+  hero.innerHTML=sceneArt()
+  $('[data-go="fx:zoom"]').innerHTML=icon('lens',17)+(whole?'近景':'全身')
+  $('.studio-caption b span').textContent='·　'+moods[labMood]
+  $('.studio-caption p').textContent=line
+  document.querySelectorAll('.looks button').forEach((b,i)=>b.classList.toggle('chosen',i===outfit))
+  document.querySelectorAll('.moods button').forEach((b,i)=>{
+   b.classList.toggle('chosen',i===labMood)
+   if(+b.firstElementChild.dataset.look!==outfit)b.innerHTML=portrait(i,'swatch',outfit)+moods[i]
+  })
+  syncChoices()
+ }
+ function setMood(i){labMood=i;line=lines[i];updateScene()}
+ function tour(){
+  let i=0
+  setMood(i)
+  const button=$('.tour')
+  button.dataset.go='fx:cancel'
+  button.innerHTML=icon('pause',12)+'暂停'
+  sequence=setInterval(()=>{
+   if(view!=='showcase'||i>=5)return stop()
+   setMood(++i)
+  },1800)
+ }
+ function surprise(){
+  const hero=$('.model')
+  hero.innerHTML=whole?body(40*outfit,1):art(8,outfit,'closeup')
+  $('.studio-caption b span').textContent=whole?'·　招手':'·　眨眼'
+  $('.studio-caption p').textContent=whole?'这边，给你留了座。':'嘘，刚才是我们俩的暗号。'
+  special=true
+  expires=setTimeout(stop,1450)
  }
  function demo(i){
   const kind=['吃','碰','杠','胡','暗杠','补杠','胡','胡'][i]
@@ -134,7 +186,7 @@ const FX = (()=>{
   const draw=[null,null,15,null,8,21,null,null][i]
   const phrase=['接得漂亮。咱俩果然合拍。','碰到一块了。你也在等这张？','这张，等很久了吧？','说好了，下一局还和你一队。','你藏得真好，连我都没猜到。','凑齐了！这次可别放跑它。','今晚这场，算咱俩一起赢的。','我可没认输，再陪我一局。']
   labMood=[1,3,1,1,3,5,1,4][i];line=phrase[i]
-  studio()
+  updateScene()
   burst({kind,tiles,draw,actor:i===6?'苏曼':i===7?'周屿':'你',team:i!==3,points:values[kind],winner:i!==7,preview:true})
  }
  function actFx(a){
@@ -154,9 +206,12 @@ const FX = (()=>{
    return
   }
   if(a.startsWith('cue'))return demo(+a.slice(-1))
-  if(a.startsWith('mood')){labMood=+a.slice(-1);line=lines[labMood];studio()}
-  if(a.startsWith('dress')){outfit=+a.slice(-1);studio()}
+  if(a==='tour')return tour()
+  if(a==='smile')return surprise()
+  if(a==='zoom'){whole=!whole;updateScene();return}
+  if(a.startsWith('mood'))return setMood(+a.slice(-1))
+  if(a.startsWith('dress')){outfit=+a.slice(-1);updateScene()}
  }
  preferences()
- return {studio,stop,act:actFx,settings,side,portrait,mask,react,played,won,rival,preferences}
+ return {studio,stop,act:actFx,settings,side,portrait,body,react,played,won,rival,preferences}
 })()

@@ -99,7 +99,7 @@ const SumanLive=(()=>{
    g.fillStyle=r;g.fillRect(-24,-24,48,48);g.restore()
   }
  }
- function animate(holder,art,id,sample,portrait){
+ function animate(holder,art,id,sample,portrait,onLight){
   const paint=face(holder,art,id),eyes=holder.querySelector('.su-eyes')
   const blush=layer(holder,'su-cheeks',366,133,161,90)
   const pink=blush.getContext('2d');pink.translate(-366,-133);flush(pink,id);blush.style.opacity=0
@@ -108,6 +108,7 @@ const SumanLive=(()=>{
   function fallback(){
    if(disposed)return
    holder.dataset.renderer='light'
+   onLight()
    rig=null
    for(const c of holder.querySelectorAll('.su-layer'))c.style.display=paused?'none':''
   }
@@ -285,7 +286,9 @@ const SumanLive=(()=>{
    for(const btn of cast.children)btn.setAttribute('aria-pressed',btn.dataset.cast===style)
    voice.innerHTML=icon(muted?'mute':'sound',16)+(muted?'静音':'语音')
    voice.setAttribute('aria-pressed',!muted)
-   live.innerHTML='<i></i>'+(still||reduced()?'静态':'动态')
+   const light=host.dataset.renderer==='light'
+   live.innerHTML='<i></i>'+(still||reduced()?'静态':light?'轻量':'动态')
+   live.title=light?'轻量模式保留眨眼和视线，点造型可重新加载模型':'切换苏曼动态与静态'
    live.setAttribute('aria-pressed',!still&&!reduced())
    anim?.toggle(!still&&!reduced())
   }
@@ -338,7 +341,6 @@ const SumanLive=(()=>{
    dialog.style.setProperty('--face-edge',Math.min(innerHeight*.34,edge+12)+'px')
    dialog.classList.toggle('at-top',top)
    dialog.hidden=false;dialog.dataset.line=n;dialog.dataset.voice=style
-   if(!still&&!reduced()&&host.dataset.renderer==='light')note('轻量模式 · 完整口型需要 WebGL 和模型资源')
    current={track:SuSpeech[style][n],silent:muted,start:performance.now()}
    fade(muted?3600:9200)
    if(!muted){
@@ -346,7 +348,7 @@ const SumanLive=(()=>{
     player.play().catch(()=>{
      if(token!==set)return
      current.silent=true;current.start=performance.now()
-     note('暂时无法播放，点对白旁的喇叭重试');fade(3800)
+     dialog.querySelector('small').textContent='语音未播放 · 点右侧重试';fade(3800)
     })
    }
   }
@@ -385,7 +387,11 @@ const SumanLive=(()=>{
    if(!dialog.hidden)dialog.querySelector('span').innerHTML=icon(muted?'mute':'sound',16)
   })
   listen(live,'click',()=>{
-   if(reduced()){note('已跟随减弱动效设置');return}
+   if(reduced()){
+    if(dialog.hidden)note('已跟随减弱动效设置')
+    else dialog.querySelector('small').textContent='已跟随减弱动效设置'
+    return
+   }
    still=!still;label()
   })
   listen(area,'pointermove',e=>{
@@ -411,7 +417,7 @@ const SumanLive=(()=>{
    set(art,i){
     hush();anim?.dispose();anim=null;id=i;guest=true;stamp=-1;pointed=null
     host.dataset.renderer='loading'
-    if(art.naturalWidth===W&&art.naturalHeight===H)anim=animate(host,art,i,sample,portrait)
+    if(art.naturalWidth===W&&art.naturalHeight===H)anim=animate(host,art,i,sample,portrait,label)
     label()
    },
    touch,hush,track(e){const {x,y}=point(e);anim?.watch(x,y)},

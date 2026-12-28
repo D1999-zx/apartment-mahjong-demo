@@ -56,7 +56,7 @@ const Invite=(()=>{
    clear();game().invited=true;save()
    if(key==='join')Night.open()
    else{
-    $('.seat-note b').textContent='苏曼 · 笑着点头'
+    $('.seat-note b').textContent='苏曼 · 点头'
     $('.seat-note p').textContent='好，这手牌我陪你打完。'
     arm()
    }

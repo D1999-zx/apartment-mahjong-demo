@@ -88,7 +88,7 @@ main.after:before{background:linear-gradient(#160c20ad,#2a1020d9),var(--night-pi
 @media(max-height:560px) and (orientation:landscape){
  .night-pick{min-width:74px;gap:3px}
  .night-info{padding-inline:18px}
- .night-pick.choose-2{left:76%}
+ .night-pick.choose-2{left:74%}
  .night-pick span{font-size:12px;line-height:24px;padding:0 5px}
  .night-info nav{top:5%}
  .night-info nav b{font-size:19px}

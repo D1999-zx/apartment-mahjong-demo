@@ -80,7 +80,8 @@ const SuTable=(()=>{
  const phrases=[[10,.81,.19,'好啦'],[0,.8,.14,'嗯？'],[1,1.26,.21,'嘘……你听'],[2,1.23,.38,'来，手给我'],[1,1.26,.34,'嘘……你听'],[10,.81,.27,'好啦'],[2,1.23,.31,'来，手给我'],[4,.81,.26,'慢一点']]
  const events=['默契','惊喜','期待','欢喜','会意','得意','雀跃','惋惜']
  let rig=null,owner=null,holder,portrait,id=-1,active=null,source,context,finalTimer,ready=false
- let serial=0
+ let serial=0,calling=null,reason=''
+ function invite(kind){calling=kind?performance.now():null;reason=kind}
  const pool=new Map()
  function prime(){
   if(!window.AudioContext||FX.muted())return
@@ -102,7 +103,7 @@ const SuTable=(()=>{
   if(source){source.onended=null;source.stop();source.disconnect();source=null}
  }
  function cancel(){
-  clearTimeout(finalTimer);hush();active=null
+  clearTimeout(finalTimer);hush();active=null;calling=null
   if(holder)delete holder.dataset.action
   if(owner&&!owner.done&&$('.seat-note b')){
    $('.seat-note b').textContent=owner.tone
@@ -134,6 +135,21 @@ const SuTable=(()=>{
    const p=idle(),m=owner?.face
    if(m){p.MouthForm=[0,.72,.37,.18,-.72,.56][m];p.BrowLY=[0,.18,.07,.53,-.55,.13][m]
     p.Cheek=[0,.21,.64,.08,.18,.41][m];p.AngleZ=[0,.065,-.16,-.04,.14,.14][m]}
+   if(calling!=null){
+    const t=(now-calling)/1000
+    // 先回望，再抬手。四种造型保留各自的支撑侧和手腕延迟。
+    const e=ease(t/.73),h=ease((t-.14)/.88),f=ease((t-.24)/.91)
+    const gentle=reason==='loss',reach=reason==='warm'||reason==='hand',listen=reason==='tape'
+    const wave=arc(t,.88,1.28,1.47,2.4)
+    p.gazeY=.48*(1-e);p.gazeX=-.14*e;p.Cheek=.54*e;p.MouthForm=.69*e;p.BrowLY=.25*e
+    p.AngleZ=[.41,-.37,.46,-.51][id]*e+.052*Math.sin(t*1.6)
+    p.BodyAngleX=[-.38,.32,-.31,.43][id]*h
+    p.ArmL=[.55,.17,.68,.49][id]*h;p.HandL=[.64,.27,.71,.35][id]*f
+    p.ArmR=[.19,.55,0,-.45][id]*h;p.HandR=[.08,.76,0,-.39][id]*f
+    if(gentle){p.gazeY+=.45*wave;p.BrowLY=-.4*e;p.AngleZ-=.26*wave;p.MouthForm=.24*e}
+    if(reach){p.ArmL+=.17*wave;p.HandL+=.21*wave;p.Cheek=.8*e}
+    if(listen){p.AngleZ*=-1;p.ArmL*=.5;p.HandL*=-.68;p.gazeX+=.6*wave}
+   }
    return p
   }
   const {start,n,speech}=active,t=(now-start)/1000
@@ -254,5 +270,5 @@ const SuTable=(()=>{
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden){if(owner?.done)tally();else cancel()}})
  window.addEventListener('pagehide',()=>{if(owner?.done)tally();else cancel()})
- return {look,iconFor,render,mount,fire,finish,tally,cancel,dispose,wardrobe,change,tryFour,redeal,update,frame,times}
+ return {look,invite,iconFor,render,mount,fire,finish,tally,cancel,dispose,wardrobe,change,tryFour,redeal,update,frame,times}
 })()

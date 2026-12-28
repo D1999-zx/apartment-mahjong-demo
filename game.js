@@ -51,22 +51,23 @@ const who=()=>CAST[S.id],user=()=>S.users[S.id],game=()=>S.game
 const names=()=>['你','陆骁',who().name,'周屿']
 function toast(msg){let n=$('#notice');clearTimeout(toastTimer);n.textContent=msg;n.classList.add('on');toastTimer=setTimeout(()=>n.classList.remove('on'),2400)}
 function modal(title,html,cls=''){
- FX.stop();SuTable.cancel();clearTimeout(timer);mode=cls
+ Invite.clear();FX.stop();SuTable.cancel();clearTimeout(timer);mode=cls
  dlg.className=cls;dlg.innerHTML=`<section class="panel"><div class="modalhead"><h2>${title}</h2>${btn('dismiss',icon('close',23),'circle','关闭')}</div>${html}</section>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
 }
 function close(keepRoute=false){
  if(!keepRoute&&/^#(recharge|unlock-270[3-6])$/.test(location.hash))history.replaceState(null,'','#home')
- shop.order=null;mode='';if(dlg.open)dlg.close();dlg.innerHTML='';schedule()}
+ shop.order=null;mode='';if(dlg.open)dlg.close();dlg.innerHTML='';schedule();Invite.arm()}
 function go(to,replace=false){
  $('#notice').classList.remove('on');close();if(view==='home'&&$('.roster'))yScroll=$('.roster').scrollTop
  if(location.hash!=='#'+to)history[replace?'replaceState':'pushState'](null,'','#'+to)
  render()
 }
 function render(){
- Portrait.dispose();SuTable.dispose();FX.stop();clearTimeout(timer)
+ Invite.clear();Night.dispose();Portrait.dispose();SuTable.dispose();FX.stop();clearTimeout(timer)
  let route=location.hash.slice(1)
+ if(route==='after'||route==='after-choose'){view='after';Night.mount(route==='after-choose');return}
  if(Portrait.readRoute(route))return
  if(route==='showcase'){view='showcase';FX.studio();return}
  view=['table','album'].includes(route)?route:'home'
@@ -203,7 +204,7 @@ function album(){
  root.className='album'
  root.innerHTML=`<header>${back()}<h2>约会影集</h2>${skip()}</header>
  <div class="albums"><div class="albumcard"><img src="${pic(c.id)}" alt="${c.name}"><div><small>ROOM ${c.room}　/　${c.job}</small><h2>${c.name}</h2><b>${icon('heart',17)} ${u.open?v+' / 100':'未解锁'}</b></div></div>
- <section><div class="asideHead"><h2>我们的约会</h2><span>已收藏　<b>${pad(u.films.length)}</b> / 04</span></div>
+ <section>${c.id===0?Night.card():''}<div class="asideHead"><h2>我们的约会</h2><span>已收藏　<b>${pad(u.films.length)}</b> / 04</span></div>
  <p>${v<100?'好感达到 100 赠送首段影片，之后可任选一段挑战。':u.films.length===4?'所有约会均已收藏，随时可以重温。':'任选一张锁定封面，和她再赢一局就能解锁。'}</p>
  <div class="films">${c.films.map(([title],j)=>{
   let mine=u.films.includes(j),active=game()?.id===S.id&&game().target===j&&!game().done
@@ -269,6 +270,7 @@ function finish(r,sim=false){
  if(S.id===0)g.finalDrape=SuTable.look()
  $('#notice').classList.remove('on');g.done=true;g.sim=sim;g.result=r;u.games++
  if(win)u.wins++
+ if(S.id===0&&!sim)u.streak=r.p===1||r.p===3?(u.streak||0)+1:0
  if(g.begin!==100){
   gain('完局',3)
   if(win)for(let [k,v] of r.bonus)gain(k,v)
@@ -347,6 +349,7 @@ function touch(k){
  g.speech=ok?touchText[k][s]:'讨厌，等你赢了我再说吧。'
  if(ok&&g.lastTouch===k&&g.repeat!==true){g.speech=who().talk[s];g.repeat=true}else g.repeat=false
  g.face=ok?[1,2,2,5,2,5][k]:4
+ if(ok&&k===1&&g.lastTouch===1&&S.id===0)Invite.hand()
  g.lastTouch=k;save();close();table()
 }
 function moments(){
@@ -392,7 +395,7 @@ function table(){
  <div class="interact">${btn('photo',icon('expand',16)+'大图','glass bigview',(c.id===0?'动态互动 · ':'')+'全屏查看'+c.name)}${btn('waist',icon('lens',17)+(closer?'全身':'半身'),'glass')}${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
  </div>${board()}`
  if(S.id===0)SuTable.mount()
- FX.preferences();schedule()
+ FX.preferences();schedule();Invite.arm()
 }
 function result(){
  let g=game(),u=user(),r=g.result,w=r.p===0||r.p===2,f=g.film
@@ -417,6 +420,7 @@ function skips(){
  let active=view==='table'&&game()&&!game().done,idx=S.users.findIndex(x=>!x.open)
  modal('演示跳过',`<p>${who().name} · ${user().open?'好感 '+user().v+' / 100':'待解锁'}${preview?' · 独立体验存档':''}</p>
  <div class="stack">
+  ${btn('invite:menu',icon('heart')+'苏曼 · 主动邀约与互动番外','secondary')}
   ${btn('fx:visit',icon('sparkle')+'苏曼 · 表情与牌桌演出','secondary')}
   ${!fourTrial?btn('tryFour','苏曼 · 吃碰杠胡四选试打','secondary'):btn('redeal','重发吃碰杠胡试打牌','secondary')}
   ${trying?btn('fx:try','重试明杠 · 回到 35 好感','secondary')+btn('endTrial','退出试打 · 返回原存档','secondary'):''}
@@ -453,7 +457,7 @@ function rules(){
  <h3>解锁搭档</h3><p>在大厅选择锁定的搭档，花 ¥12 直接购买，或点击「充值」后用 120 心动币解锁。支付仅供演示。也可以通过满好感免费解锁。</p><h3>好感达到 100</h3><p>赠送首段约会影片，按序解锁一位搭档。之后先选择锁定的封面，再组队赢一局。重复观看无需重打。</p>${btn('dismiss','知道了','primary wide')}`)
 }
 function setting(){
- modal('游戏设置',`<p>${trying?'试打进度仅本次有效':preview?'进度保存在此浏览器的独立满好感体验存档中':'进度保存在此浏览器中'}。支付仅作界面演示。</p><div class="stack">${FX.settings()}${btn('wallet',coin+'充值 · 余额 '+S.wallet.balance+' 心动币','secondary')}${btn('auto','AI 出牌速度　'+(S.fast?'快速':'正常'),'secondary')}${trying?btn('endTrial','退出试打 · 返回原存档','secondary'):btn('reset','重置当前演示进度','secondary')}${btn('dismiss','返回','primary')}</div>`)
+ modal('游戏设置',`<p>${trying?'试打进度仅本次有效':preview?'进度保存在此浏览器的独立满好感体验存档中':'进度保存在此浏览器中'}。支付仅作界面演示。</p><div class="stack">${FX.settings()}${btn('wallet',coin+'充值 · 余额 '+S.wallet.balance+' 心动币','secondary')}${btn('invite:settings','苏曼主动邀约　'+(S.quietInvite?'关闭':'开启'),'secondary')}${btn('auto','AI 出牌速度　'+(S.fast?'快速':'正常'),'secondary')}${trying?btn('endTrial','退出试打 · 返回原存档','secondary'):btn('reset','重置当前演示进度','secondary')}${btn('dismiss','返回','primary')}</div>`)
 }
 function rivers(){
  let m=game().m
@@ -461,6 +465,9 @@ function rivers(){
 }
 function act(a){
  let [cmd,val]=a.split(':'),n=Number(val)
+ if(cmd==='after')return Night.act(val)
+ if(cmd==='invite')return Invite.act(val)
+ Invite.clear();queueMicrotask(Invite.arm)
  if($('.curtain')){
   if(cmd==='tally'||a==='fx:cancel')SuTable.tally()
   return
@@ -475,7 +482,7 @@ function act(a){
  case 'fx':FX.act(val);break
  case 'photo':if(view==='table'&&S.id===0)Portrait.open(0,SuTable.look());else Portrait.open();break
  case 'waist':closer=!closer;try{localStorage.setItem('mahjong-camera',closer?'near':'far')}catch{}table();break
- case 'endTrial':{const u=new URL(location.href);u.searchParams.delete('demo');u.searchParams.delete('look');u.hash='home';location.href=u.href;break}
+ case 'endTrial':{const u=new URL(location.href);u.searchParams.delete('demo');u.searchParams.delete('look');u.searchParams.delete('invite');u.hash='home';location.href=u.href;break}
  case 'toggle':{let t=$('video');if(t.paused)t.play().catch(()=>{});else t.pause();break}
  case 'home':case 'album':go(cmd);break
  case 'pick':pick(n);break
@@ -520,7 +527,7 @@ function act(a){
  case 'meet':S.id=n;yScroll=0;save();go('home');$('.person.active').scrollIntoView({block:'nearest'});break
  case 'settings':setting();break
  case 'auto':S.fast=!S.fast;save();if(view==='table')table();else setting();break
- case 'reset':modal('重新开始',`<p>将清除当前演示存档内的好感、角色、影片、牌局、心动币余额和收支明细。此操作不可撤销。</p>${btn('confirm','确认重置','primary wide')}`);break
+ case 'reset':modal('重新开始',`<p>将清除当前演示存档内的好感、角色、影片、番外记忆、牌局、心动币余额和收支明细。此操作不可撤销。</p>${btn('confirm','确认重置','primary wide')}`);break
  case 'confirm':S=blank();yScroll=0;talkIndex=0;save();go('home',true);break
  case 'rules':rules();break
  case 'skip':skips();break

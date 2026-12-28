@@ -206,6 +206,17 @@
  .su-mini{width:49px;height:49px}
 }
 .folio.hd .su-reply.at-top:not([hidden]){top:max(calc(var(--top) + 56px),var(--face-edge,0px))}
+/* 顶部回应避开造型栏。较矮的屏幕给底部两行对白多留一点空间。 */
+@media(max-width:800px) and (orientation:portrait){
+ .folio.hd:not(.clean) .su-reply.at-top:not([hidden]){inset-inline:10px 68px;max-width:calc(100% - 78px)}
+}
+@media(max-width:800px) and (orientation:portrait) and (max-height:630px){
+ .folio.hd .wardrobe{gap:6px;top:calc(50% + (var(--top) - var(--bottom))/2 - 16px)}
+ .folio.hd .su-reply:not([hidden]){padding-block:8px;gap:3px}
+}
+@media(max-width:800px) and (orientation:portrait) and (max-height:559px){
+ .folio.hd:not(.clean) .su-reply:not([hidden]){inset-inline:10px 68px;max-width:calc(100% - 78px)}
+}
 @media(max-height:530px) and (min-aspect-ratio:1/1){
  .su-cast{top:51px;left:13px}
  .folio.hd .su-reply:not([hidden]),.folio.hd .su-reply.at-top:not([hidden]){top:96px;margin:0;left:12px;bottom:auto;width:min(34%,310px);max-width:none}

@@ -67,7 +67,7 @@ function go(to,replace=false){
 function render(){
  Invite.clear();Night.dispose();Portrait.dispose();SuTable.dispose();FX.stop();clearTimeout(timer)
  let route=location.hash.slice(1)
- if(route==='after'||route==='after-choose'){view='after';Night.mount(route==='after-choose');return}
+ if(['after','after-choose','after-hand','after-radio'].includes(route)){view='after';Night.mount(route);return}
  if(Portrait.readRoute(route))return
  if(route==='showcase'){view='showcase';FX.studio();return}
  view=['table','album'].includes(route)?route:'home'

@@ -72,12 +72,11 @@ const Invite=(()=>{
 // 《下播以后》独立于四段挑战影片。只记录完成的结局及最近的选择。
 const Night=(()=>{
  const title=['下播以后','掌心的雨','第一个听众']
- const voice=['今晚，先不跟大家说晚安。','牵好啦，不许松手哦。','嘘……你听，心跳得好快。']
- const tail=['有两件事，一直想和你一起做。','你手怎么这么凉？再借我握一会儿。','这段我没播。想让你第一个听。']
- const final=['先牵我的手，还是先听那段录音？','雨停了。她的手还留在你手心。','录音的最后，是她忍不住笑了。']
+ const score=[{"dur":9.84,"lines":[[0.02,3.16,"好啦，今天的节目就到这里。"],[3.36,5.25,"现在，听你的。"],[5.5,9.48,"先牵我的手，还是先听那段录音？"]]},{"dur":12.32,"lines":[[0.1,1.73,"来，手给我。"],[3.04,5.43,"你手怎么这么凉？"],[5.83,8.68,"牵好啦，不许松手哦。"],[9.2,11.87,"再借我握一会儿。"]]},{"dur":13,"lines":[[0.12,2.19,"等我戴好耳机。"],[3.94,5.74,"好，按一下。"],[5.92,8.78,"嘘……你听，心跳得好快。"],[9.37,12.49,"这段我没播，想让你第一个听。"]]}]
+ const final=['先牵我的手，还是先听那段录音？','雨停了。她的手还留在你手心。','耳机里的那句悄悄话，只有你听过。']
  let movie,scene=0,origin='',scroll=0,pendingOrigin=''
  const progress=()=>S.users[0].nights||[]
- const asset=(i,ext)=>{let f='assets/after-'+i+'.'+ext;return typeof DATA==='undefined'?f:DATA[f]}
+ const asset=(i,ext)=>{let f='assets/after-'+i+'.'+ext;return typeof DATA==='undefined'?f+(location.protocol==='file:'?'':'?v=22'):DATA[f]}
  function card(){
   return btn('after:open','<img alt="" src="'+asset(0,'webp')+'"><span><small>苏曼 · 互动番外</small><b>下播以后</b></span><em>结局 '+progress().length+'/2</em>'+icon('play',18),'night-link')
  }
@@ -98,7 +97,7 @@ const Night=(()=>{
   }
  }
  function dispose(){off();if(root.classList.contains('after')){root.style.removeProperty('--night-picture');delete root.dataset.step;delete root.dataset.scene}}
- function mount(skip){
+ function mount(route){
   origin=pendingOrigin||history.state?.night||'';pendingOrigin=''
   history.replaceState({night:origin},'',location.href)
   root.className='after'
@@ -107,8 +106,8 @@ const Night=(()=>{
    '<div><b>下播以后</b><small>苏曼　/　互动番外</small></div>'+btn('after:sound','','night-tool')+'</nav>'+
    '<div class="night-lines" aria-live="polite"></div><div class="night-buttons"></div></div></div>'
   sound()
-  if(skip||document.documentElement.classList.contains('fx-reduced'))still(0)
-  else play(0)
+  if(route==='after-choose'||document.documentElement.classList.contains('fx-reduced')&&route==='after')still(0)
+  else play(route==='after-hand'?1:route==='after-radio'?2:0)
  }
  function sound(){
   const b=$('[data-go="after:sound"]'),m=FX.muted()
@@ -118,7 +117,8 @@ const Night=(()=>{
  function art(i,step){
   off();scene=i;root.dataset.step=step;root.dataset.scene=i
   const frame=$('.night-frame'),img=frame.querySelector('img')
-  img.src=asset(i,'webp');img.alt=['苏曼朝你伸手，桌上放着一副耳机','你握住苏曼的手','你按下播放键，苏曼戴上耳机'][i]
+  const cover=step==='video'?0:i
+  img.src=asset(cover,'webp');img.alt=['苏曼朝你伸手，桌上放着一副耳机','你与苏曼十指交握','你按下播放键，苏曼戴上耳机'][cover]
   root.style.setProperty('--night-picture','url("'+img.src+'")')
   $('.night-hot').replaceChildren()
  }
@@ -144,26 +144,40 @@ const Night=(()=>{
  }
  function play(i){
   art(i,'video')
-  const v=movie=document.createElement('video')
+  const v=movie=document.createElement('video'),clip=score[i]
   v.setAttribute('aria-label','苏曼 · '+title[i])
-  v.playsInline=true;v.controls=false;v.disablePictureInPicture=true;v.muted=!i||FX.muted()
+  v.playsInline=true;v.controls=false;v.disablePictureInPicture=true;v.muted=FX.muted()
   v.setAttribute('playsinline','');v.preload='auto'
   $('.night-frame').insertBefore(v,$('.night-hot'))
-  lines(i?(i===1?'你牵起她的手':'你按下播放键'):'凌晨 00:17　·　录音室',voice[i])
-  bar(action('pause',icon('pause',15)+'暂停')+action('skip',i?'跳至结局':'跳至选择','gold')+'<div class="night-track"><i></i></div>')
+  lines(i?'苏曼 · '+title[i]:'00:17　·　录音室',clip.lines[0][2])
+  const clock=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60))
+  bar('<div class="night-rail"><time>0:00</time><input aria-label="短片进度" type="range" value="0" min="0" max="'+clip.dur+'" step="0.04"><time>'+clock(Math.round(clip.dur))+'</time></div>'+
+    action('pause',icon('pause',15)+'暂停')+action('slow','慢放 ½×')+action('skip',i?'跳至结局':'跳至选择','gold'))
+  const slider=$('.night-rail input'),now=$('.night-rail time'),subtitle=$('.night-lines p')
   const state=()=>{
    if(movie!==v)return
    $('[data-go="after:pause"]').innerHTML=v.paused?icon('play',15)+'播放':icon('pause',15)+'暂停'
+   if(!v.paused)$('.night-start')?.remove()
   }
-  let switched=false
-  v.onplay=v.onpause=state
-  v.ontimeupdate=()=>{
+  let holding=false,lastLine
+  const sync=t=>{
    if(movie!==v)return
-   if(!switched&&v.currentTime>(i?2.92:2.17)){
-    switched=true;lines(i?'苏曼 · '+title[i]:'苏曼 · 下播以后',tail[i])
-   }
-   $('.night-track i').style.width=(100*(v.currentTime/v.duration||0))+'%'
+   if(!holding)slider.value=String(t)
+   slider.style.setProperty('--pos',(100*t/clip.dur)+'%')
+   now.textContent=clock(t)
+   const say=clip.lines.find(([a,b])=>t>=a-.05&&t<b+.08)?.[2]||''
+   if(say!==lastLine){subtitle.textContent=say||'　';lastLine=say}
   }
+  const frame=(ts,m)=>{
+   if(movie!==v)return
+   sync(m.mediaTime);v.requestVideoFrameCallback(frame)
+  }
+  if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(frame)
+  slider.addEventListener('pointerdown',()=>{holding=true})
+  for(const type of ['pointerup','pointercancel','lostpointercapture','change'])slider.addEventListener(type,()=>{holding=false})
+  slider.oninput=()=>{const pos=Math.min(clip.dur-.04,+slider.value);if(v.readyState>=1)v.currentTime=pos;sync(pos)}
+  v.onplay=v.onpause=state
+  v.onseeked=v.ontimeupdate=()=>sync(v.currentTime)
   v.onended=()=>{if(movie===v)still(i)}
   v.onerror=()=>{if(movie===v)still(i,true)}
   v.src=asset(i,'mp4')
@@ -174,7 +188,7 @@ const Night=(()=>{
    if(movie!==v||e.name==='AbortError')return
    if(e.name==='NotAllowedError'){
     $('[data-go="after:pause"]').innerHTML=icon('play',15)+'播放'
-    toast('轻触播放，或直接跳过')
+    $('.night-hot').innerHTML=btn('after:pause',icon('play',20)+'播放'+(scene?title[scene]:'片头'),'night-start')
    }else still(scene,true)
   })
  }
@@ -188,6 +202,11 @@ const Night=(()=>{
   if(k==='replay')return play(scene)
   if(k==='1'||k==='2')return play(+k)
   if(movie&&k==='pause'){if(movie.paused)resume(movie);else movie.pause()}
+  if(movie&&k==='slow'){
+   const slow=movie.playbackRate===1
+   movie.playbackRate=slow?.5:1
+   const b=$('[data-go="after:slow"]');b.setAttribute('aria-pressed',String(slow));b.textContent=slow?'恢复 1×':'慢放 ½×'
+  }
   if(movie&&k==='skip')still(scene)
  }
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&view==='after')leave()})

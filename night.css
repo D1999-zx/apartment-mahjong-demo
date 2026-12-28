@@ -113,3 +113,39 @@ main.after:before{background:linear-gradient(#160c20ad,#2a1020d9),var(--night-pi
  .night-info nav{top:4%}
  .night-act{min-height:34px}
 }
+/* V2.2 live captions, tactile timeline and motion review */
+.night-pick.choose-1{left:23%;top:56.5%}
+.night-pick.choose-2{left:78%;top:62%}
+.night-rail{display:flex;align-items:center;gap:10px;width:100%;font:12px/1.35 ui-monospace,Consolas,monospace;color:#ffdfc6;pointer-events:auto}
+.night-rail input{appearance:none;background:transparent;margin:0;flex:1;height:32px;min-width:30px;accent-color:#ffd399;cursor:pointer;touch-action:pan-y;pointer-events:auto}
+.night-rail input::-webkit-slider-runnable-track{height:4px;border-radius:9px;background:linear-gradient(90deg,#ffc285 var(--pos,0%),#ffe4d060 var(--pos,0%))}
+.night-rail input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:#ffe2aa;margin-top:-5.5px;box-shadow:0 0 0 4px #ef9a794d,0 0 10px #4c0a1377}
+.night-info .night-act[aria-pressed=true]{border-color:#ffcd96;color:#ffdcad;background:#643042}
+.night-start{position:absolute;inset:49% auto auto 50%;transform:translate(-50%,-50%);background:#361321de;border:1px solid #ffd895;padding:0 22px;min-height:50px;border-radius:32px;box-shadow:0 4px 21px #320a17aa;color:#ffe6b4;white-space:nowrap}
+.night-start:active{transform:translate(-50%,-50%) scale(.98)}
+.after[data-step=video] .night-lines p{min-height:3.1em}
+.after[data-step=video] .night-lines{margin-bottom:10px}
+@media(max-aspect-ratio:9/10), (max-width:509px){
+ .after[data-step=video] .night-lines p{min-height:1.5em;margin:3px 0 0;font-size:clamp(15px,4.36vw,20px)}
+ .after[data-step=video] .night-lines{margin:0}
+ .after[data-step=video] .night-rail input{height:31px}
+ .after[data-step=video] .night-info{background:linear-gradient(#1706178a,transparent 16%,transparent 73%,#17061636 77%,#15091ae0 88%,#170918f0 100%)}
+ .after[data-step=video] .night-buttons{row-gap:1px;column-gap:6px}
+ .after[data-step=video] .night-act{min-height:41px;padding-inline:8px}
+ .after[data-scene="0"][data-step=still] .night-lines small{display:block}
+}
+@media(max-width:355px), (max-height:680px) and (orientation:portrait){
+ .after[data-step=video] .night-kicker{display:none}
+ .after[data-step=video] .night-act{min-height:35px;font-size:13px}
+ .after[data-step=video] .night-rail input{height:28px}
+ .after[data-step=video] .night-info{padding-bottom:max(9px,env(safe-area-inset-bottom))}
+ .after[data-step=video] .night-lines p{font-size:14px}
+}
+@media(max-height:490px) and (orientation:landscape){
+ .night-pick.choose-1{left:24%;top:56.5%}
+ .night-pick.choose-2{left:74%;top:62%}
+ .after[data-step=video] .night-lines p{min-height:2.75em;line-height:1.35;margin:5px 0}
+ .after[data-step=video] .night-lines{margin:57px 0 0}
+ .after[data-step=video] .night-buttons{gap:3px}
+ .after[data-step=video] .night-act{padding-inline:8px}
+}

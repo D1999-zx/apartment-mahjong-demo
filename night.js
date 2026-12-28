@@ -76,7 +76,7 @@ const Night=(()=>{
  const final=['先牵我的手，还是先听那段录音？','雨停了。她的手还留在你手心。','耳机里的那句悄悄话，只有你听过。']
  let movie,scene=0,origin='',scroll=0,pendingOrigin=''
  const progress=()=>S.users[0].nights||[]
- const asset=(i,ext)=>{let f='assets/after-'+i+'.'+ext;return typeof DATA==='undefined'?f+(location.protocol==='file:'?'':'?v=22'):DATA[f]}
+ const asset=(i,ext)=>{let f='assets/after-'+i+'.'+ext;return typeof DATA==='undefined'?f+(location.protocol==='file:'?'':'?v=23'):DATA[f]}
  function card(){
   return btn('after:open','<img alt="" src="'+asset(0,'webp')+'"><span><small>苏曼 · 互动番外</small><b>下播以后</b></span><em>结局 '+progress().length+'/2</em>'+icon('play',18),'night-link')
  }
@@ -92,7 +92,12 @@ const Night=(()=>{
  }
  function off(){
   if(movie){
-   const v=movie;movie=null
+   const frame=$('.night-frame')
+   if(frame){
+    frame.classList.remove('inspecting')
+    frame.onpointerdown=frame.onpointermove=frame.onpointerup=frame.onpointercancel=frame.onlostpointercapture=null
+   }
+   const v=movie;movie=null;v.lens=null
    v.pause();v.removeAttribute('src');v.load();v.remove()
   }
  }
@@ -142,6 +147,53 @@ const Night=(()=>{
    bar(action('replay',icon('play',15)+(failed?'重试':'重播'),'subtle')+action('choose','重新选择')+action('exit',backLabel(),'gold'))
   }
  }
+ // Anchor the crop in the video, independent of the device aspect ratio.
+ function detailLens(v,i){
+  const frame=$('.night-frame'),control=$('[data-go="after:lens"]')
+  const bound=(x,a,b)=>Math.max(a,Math.min(b,x))
+  let active=false,manual=null,drag=null,pose
+  const move=(t,a,b)=>{const x=bound((t-a)/(b-a),0,1);return x*x*(3-2*x)}
+  function follow(t){
+   if(i===0)return [.247,.633-.07*move(t,4.34,6.4),2.05]
+   if(i===1){const reach=move(t,.7,3.8);return [.275+.122*reach,.582+.021*reach,1.88]}
+   const lift=move(t,1.16,3.29),tap=move(t,3.82,5.27),release=move(t,6.2,7.81)
+   return [.257+.068*lift+.29*tap-.107*release,.604-.325*lift+.46*tap-.112*release,1.9+.28*tap-.81*release]
+  }
+  function paint(t){
+   if(!active||v!==movie)return
+   let [x,y,scale]=manual||follow(t)
+   const half=.5/scale
+   x=bound(x,half,1-half);y=bound(y,half,1-half)
+   pose=[x,y,scale]
+   v.style.transform='translate('+((.5-x)*scale*100)+'%,'+((.5-y)*scale*100)+'%) scale('+scale+')'
+  }
+  function toggle(){
+   active=!active;drag=manual=null
+   frame.classList.toggle('inspecting',active)
+   control.setAttribute('aria-pressed',String(active))
+   control.textContent=active?'全景':'手部特写'
+   control.setAttribute('aria-label',active?'恢复完整画面':'手部特写，放大后可拖动')
+   if(active)paint(v.currentTime)
+   else v.style.removeProperty('transform')
+  }
+  frame.onpointerdown=e=>{
+   if(!active||e.button!==0||!e.isPrimary||e.target.closest('button'))return
+   const box=frame.getBoundingClientRect()
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,w:box.width,h:box.height,pose}
+   frame.setPointerCapture(e.pointerId)
+  }
+  frame.onpointermove=e=>{
+   if(!drag||drag.id!==e.pointerId)return
+   const [x,y,s]=drag.pose,dx=(e.clientX-drag.x)/drag.w,dy=(e.clientY-drag.y)/drag.h
+   if(Math.abs(dx)+Math.abs(dy)<.006&&!manual)return
+   manual=[x-dx/s,y-dy/s,s];paint(v.currentTime)
+  }
+  frame.onlostpointercapture=frame.onpointercancel=frame.onpointerup=()=>{drag=null}
+  v.lens=toggle
+  control.setAttribute('aria-pressed','false')
+  if(new URLSearchParams(location.search).get('detail')==='1')toggle()
+  return paint
+ }
  function play(i){
   art(i,'video')
   const v=movie=document.createElement('video'),clip=score[i]
@@ -152,16 +204,18 @@ const Night=(()=>{
   lines(i?'苏曼 · '+title[i]:'00:17　·　录音室',clip.lines[0][2])
   const clock=t=>Math.floor(t/60)+':'+pad(Math.floor(t%60))
   bar('<div class="night-rail"><time>0:00</time><input aria-label="短片进度" type="range" value="0" min="0" max="'+clip.dur+'" step="0.04"><time>'+clock(Math.round(clip.dur))+'</time></div>'+
-    action('pause',icon('pause',15)+'暂停')+action('slow','慢放 ½×')+action('skip',i?'跳至结局':'跳至选择','gold'))
+    action('pause',icon('pause',15)+'暂停')+action('slow','慢放 ½×')+action('lens','手部特写')+action('skip',i?'跳至结局':'跳至选择','gold'))
   const slider=$('.night-rail input'),now=$('.night-rail time'),subtitle=$('.night-lines p')
   const state=()=>{
    if(movie!==v)return
    $('[data-go="after:pause"]').innerHTML=v.paused?icon('play',15)+'播放':icon('pause',15)+'暂停'
    if(!v.paused)$('.night-start')?.remove()
   }
+  const inspect=detailLens(v,i)
   let holding=false,lastLine
   const sync=t=>{
    if(movie!==v)return
+   inspect(t)
    if(!holding)slider.value=String(t)
    slider.style.setProperty('--pos',(100*t/clip.dur)+'%')
    now.textContent=clock(t)
@@ -206,6 +260,7 @@ const Night=(()=>{
   if(k==='replay')return play(scene)
   if(k==='1'||k==='2')return play(+k)
   if(movie&&k==='pause'){if(movie.paused)resume(movie);else movie.pause()}
+  if(movie&&k==='lens')return movie.lens()
   if(movie&&k==='slow'){
    const slow=movie.playbackRate===1
    movie.playbackRate=slow?.5:1

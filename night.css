@@ -149,3 +149,21 @@ main.after:before{background:linear-gradient(#160c20ad,#2a1020d9),var(--night-pi
  .after[data-step=video] .night-buttons{gap:3px}
  .after[data-step=video] .night-act{padding-inline:8px}
 }
+/* V2.3 detail inspection shares the media clock and never resizes the controls. */
+.after[data-step=video] .night-frame{overflow:hidden;isolation:isolate}
+.after .night-frame.inspecting{cursor:grab;touch-action:none;user-select:none}
+.after .night-frame.inspecting:active{cursor:grabbing}
+.after .night-frame.inspecting video{will-change:transform}
+.after[data-step=video] .night-buttons{display:grid;grid-template-columns:.91fr 1.02fr 1fr 1.08fr;column-gap:6px}
+.after[data-step=video] .night-rail{grid-column:1 / -1}
+.after[data-step=video] .night-act{min-width:0;font-size:clamp(13px,3.6vw,15px);padding-inline:2px}
+@media(max-width:355px), (max-height:490px) and (orientation:landscape){
+ .after[data-step=video] .night-buttons{column-gap:4px}
+ .after[data-step=video] .night-act{font-size:13px}
+}
+@media(min-aspect-ratio:9/10) and (min-width:510px) and (max-width:850px){
+ .after[data-step=video] .night-act{font-size:13px;padding:0}
+ .after[data-step=video] .night-buttons{column-gap:3px}
+ .after[data-step=video] .night-info{padding-inline:10px}
+}
+.night-frame .night-pick.choose-2{left:73.5%;top:62%}

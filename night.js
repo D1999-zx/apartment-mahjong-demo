@@ -118,7 +118,7 @@ const Night=(()=>{
   off();scene=i;root.dataset.step=step;root.dataset.scene=i
   const frame=$('.night-frame'),img=frame.querySelector('img')
   const cover=step==='video'?0:i
-  img.src=asset(cover,'webp');img.alt=['苏曼朝你伸手，桌上放着一副耳机','你与苏曼十指交握','你按下播放键，苏曼戴上耳机'][cover]
+  img.src=asset(cover,'webp');img.alt=['苏曼朝你伸手，桌上放着一副耳机','你与苏曼十指交握','苏曼戴着耳机，播放键已亮起'][cover]
   root.style.setProperty('--night-picture','url("'+img.src+'")')
   $('.night-hot').replaceChildren()
  }
@@ -176,6 +176,10 @@ const Night=(()=>{
   slider.addEventListener('pointerdown',()=>{holding=true})
   for(const type of ['pointerup','pointercancel','lostpointercapture','change'])slider.addEventListener(type,()=>{holding=false})
   slider.oninput=()=>{const pos=Math.min(clip.dur-.04,+slider.value);if(v.readyState>=1)v.currentTime=pos;sync(pos)}
+  // Decode the ending artwork behind the first moving frame, before the video is removed.
+  if(i)v.addEventListener('playing',()=>{
+   if(movie===v)$('.night-frame>img').src=asset(i,'webp')
+  },{once:true})
   v.onplay=v.onpause=state
   v.onseeked=v.ontimeupdate=()=>sync(v.currentTime)
   v.onended=()=>{if(movie===v)still(i)}

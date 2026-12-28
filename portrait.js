@@ -11,20 +11,20 @@ const Portrait=(()=>{
   history.replaceState({portraitFrom:origin},'',location.href)
  }
  function readRoute(route){
-  const m=/^portrait(?:-(270[1-6])(?:-([0-3]))?)?$/.exec(route)
+  const m=/^portrait(?:-(270[1-6])(?:-([0-3]))?)?(-face)?$/.exec(route)
   if(!m)return false
   view='portrait'
   const id=m[1]?CAST.findIndex(c=>c.room===m[1]):0
-  show(id,Number(m[2]??(id?suit(S.users[id].v):2)))
+  show(id,Number(m[2]??(id?suit(S.users[id].v):2)),id===0&&m[3]?1:0)
   return true
  }
- function show(id,requested){
+ function show(id,requested,opening){
   const c=CAST[id],u=S.users[id],hd=id===0,options=hd?looks:['日常','滑肩','约会']
   const allowed=i=>hd||(i===0||u.open&&i<=suit(u.v))
   const asset=i=>hd?src('assets/focus'+i+'.webp'):bodyArt(id,i*40)
   let index=options[requested]&&allowed(requested)?requested:0
   const controller=new AbortController(),listen=(el,kind,f,opts={})=>el.addEventListener(kind,f,{...opts,signal:controller.signal})
-  let raster=1,cam={z:1,x:0,y:0},W,H,w,h,focus=0,frame=0,wait=0,playing=false,tapTimer=0,lastTap=null,loadToken=0,locked=false
+  let raster=1,cam={z:1,x:0,y:0},W,H,w,h,focus=opening,frame=0,wait=0,playing=false,tapTimer=0,lastTap=null,loadToken=0,locked=false
   const reduced=()=>document.documentElement.classList.contains('fx-reduced')
   function control(name,cap,cls='',label=''){
    return '<button type="button" class="'+cls+'" data-camera="'+name+'"'+(label?' title="'+label+'" aria-label="'+label+'"':'')+'>'+cap+'</button>'
@@ -34,14 +34,14 @@ const Portrait=(()=>{
    <div class="lens-area" role="region" aria-label="${c.name}全屏原画，可双指缩放、拖动或使用方向键" tabindex="0"><div class="artboard"></div></div>
    <header class="folio-header">
     ${control('exit',icon('back',23),'photo-back','返回')}
-    <div class="photo-title"><b>${c.name}</b><small>ROOM ${c.room}</small></div>
+    <div class="photo-title"><b>${c.name}</b>${hd?control("live","","su-live","切换苏曼动态与静态"):""}<small>ROOM ${c.room}</small></div>
     <div class="magnify">${control('out',icon('minus',17),'','缩小')}${control('reset','1.0×','zoom-level','还原全身')}${control('in',icon('plus',17),'','放大')}</div>
     ${control('clean',icon('expand',17)+'清屏','clean-btn')}
    </header>
    <div class="wardrobe" role="group" aria-label="造型预览">${options.map((name,i)=>control('look'+i,'<span class="look-thumb"><img alt="" draggable="false" src="'+asset(i)+'"></span><span>'+(allowed(i)?'':icon('lock',11))+name+'</span>',allowed(i)?'':'unavailable')).join('')}</div>
    <footer class="photo-tools"><div class="photo-info">
      ${control('pan',icon('play',13)+'自动运镜','motion-btn')}
-     <span class="hint-touch">双指缩放 · 拖动查看 · 双击放大</span><span class="hint-mouse">滚轮缩放 · 拖动查看 · 双击放大</span>
+     ${hd?'<span class="su-help">轻触人物互动 · 双指缩放</span>'+control('voice','','su-voice','语音开关'):'<span class="hint-touch">双指缩放 · 拖动查看 · 双击放大</span><span class="hint-mouse">滚轮缩放 · 拖动查看 · 双击放大</span>'}
    </div><div class="frame-choices" role="group" aria-label="取景">${names.map((s,i)=>control('shot'+i,s)).join('')}</div></footer>
    ${control('restore',icon('collapse',18),'restore-btn','显示操作栏')}
    <div class="photo-state" role="status"></div>`
@@ -52,7 +52,10 @@ const Portrait=(()=>{
    clearTimeout(notice);status.textContent=msg
    if(msg)notice=setTimeout(()=>status.textContent='',2050)
   }
+  const su=hd?SumanLive.session({host:canvas,area,root,listen,src,reduced,note:message}):null
+  const hint=root.querySelector('.su-help')
   function sync(){
+   if(hint)hint.textContent=matchMedia('(pointer:fine)').matches&&innerWidth>800?'点击人物互动 · 移动鼠标引导视线':focus===1?'轻触脸颊 · 长按引导视线':'轻触人物互动 · 双指缩放'
    for(const b of buttons){
     const k=b.dataset.camera
     if(k.startsWith('look'))b.setAttribute('aria-pressed',+k.slice(4)===index)
@@ -63,13 +66,14 @@ const Portrait=(()=>{
   }
   function loadArt(i){
    if(!allowed(i)){message('好感达到 '+(i===1?40:80)+' 点后开放此造型');return}
-   const token=++loadToken
+   su?.hush();const token=++loadToken
    const im=new Image()
    im.alt=c.name+' · '+options[i];im.draggable=false
    canvas.setAttribute('aria-busy','true')
    im.onload=()=>{
     if(token!==loadToken)return
     index=i;canvas.replaceChildren(im);canvas.setAttribute('aria-busy','false')
+    su?.set(im,i)
     if(hd)bg.style.backgroundImage='url("'+im.src+'")'
     sync()
    }
@@ -125,6 +129,7 @@ const Portrait=(()=>{
    step(t0)
   }
   function setShot(i){
+   su?.hush()
    stop();focus=i;sync();travel(preset(i))
   }
   function tour(start=0){
@@ -142,6 +147,7 @@ const Portrait=(()=>{
    next()
   }
   function free(){
+   su?.hush()
    stop()
    if(focus!==-1){focus=-1;sync()}
   }
@@ -153,6 +159,7 @@ const Portrait=(()=>{
    if(animate)travel(next,240);else draw(next)
   }
   function clearScreen(){
+   su?.hush()
    root.classList.toggle('clean')
    for(let panel of root.querySelectorAll('.folio-header,.photo-tools,.wardrobe'))panel.inert=root.classList.contains('clean')
    resize()
@@ -169,7 +176,7 @@ const Portrait=(()=>{
    if(k==='clean'||k==='restore')return clearScreen()
    if(k==='in'||k==='out')return zoom(cam.z*(k==='in'?1.34:1/1.34),0,0,true)
    if(k==='reset')return setShot(0)
-   if(k==='pan')return tour()
+   if(k==='pan'){su?.hush();return tour()}
    if(k.startsWith('shot'))return setShot(+k.slice(4))
    if(k.startsWith('look')){
     stop();const next=+k.slice(4)
@@ -181,7 +188,12 @@ const Portrait=(()=>{
   buttons.forEach(b=>listen(b,'click',()=>run(b.dataset.camera)))
   // 两根手指之间的点固定在原画同一位置，松开一根手指后重新计算拖动起点。
   const fingers=new Map()
-  let base=null,moved=false,began=0
+  let base=null,moved=false,began=0,following=false,gazeTimer=0
+  function dropGaze(){
+   clearTimeout(gazeTimer)
+   if(following&&hint)sync()
+   following=false
+  }
   const pt=e=>{let r=area.getBoundingClientRect();return{x:e.clientX-r.left-r.width/2,y:e.clientY-r.top-r.height/2}}
   function sample(){
    const [a,b]=fingers.values()
@@ -190,7 +202,7 @@ const Portrait=(()=>{
   const anchor=()=>base={...sample(),cam}
   listen(area,'pointerdown',e=>{
    if(e.button!==0||fingers.size>=2)return
-   clearTimeout(tapTimer)
+   clearTimeout(tapTimer);dropGaze()
    const interrupted=playing
    if(interrupted){free();lastTap=null}
    cancelAnimationFrame(frame)
@@ -199,30 +211,43 @@ const Portrait=(()=>{
    if(fingers.size===1){moved=interrupted;began=performance.now()}
    else{moved=true;lastTap=null}
    anchor()
+   if(hd&&!interrupted&&fingers.size===1&&$('.su-live').ariaPressed==='true'&&e.pointerType!=='mouse'){
+    gazeTimer=setTimeout(()=>{
+     following=true;lastTap=null
+     if(hint)hint.textContent='视线跟随中 · 松手结束'
+     su.track(e)
+    },420)
+   }
   })
   listen(area,'pointermove',e=>{
    if(!fingers.has(e.pointerId))return
    fingers.set(e.pointerId,pt(e))
+   if(following){su.track(e);return}
    const m=sample()
    if(!moved&&Math.hypot(m.x-base.x,m.y-base.y)<5)return
-   moved=true;lastTap=null;free()
+   dropGaze();moved=true;lastTap=null;free()
    const z=clamp(base.cam.z*m.len/base.len,1,4),ratio=z/base.cam.z
    draw({z,x:m.x+(base.cam.x-base.x)*ratio,y:m.y+(base.cam.y-base.y)*ratio})
   })
   function finish(e){
    if(!fingers.delete(e.pointerId))return
+   if(following)moved=true
+   dropGaze()
    if(fingers.size){moved=true;anchor();return}
    if(e.type!=='pointerup'||moved||performance.now()-began>410){
     if(cam.z===1){focus=0;sync()}
     return
    }
    const here=pt(e),now=performance.now()
-   if(lastTap&&now-lastTap.time<320&&Math.hypot(lastTap.x-here.x,lastTap.y-here.y)<35){
+   if(lastTap&&now-lastTap.time<(hd?266:320)&&Math.hypot(lastTap.x-here.x,lastTap.y-here.y)<35){
     lastTap=null
     if(cam.z>1.08)setShot(0);else zoom(2.55,here.x,here.y,true)
    }else{
     lastTap={...here,time:now}
-    tapTimer=setTimeout(()=>{lastTap=null;clearScreen()},330)
+    tapTimer=setTimeout(()=>{
+     lastTap=null
+     if(!su?.touch(e))clearScreen()
+    },hd?267:330)
    }
   }
   for(const event of ['pointerup','pointercancel','lostpointercapture'])listen(area,event,finish)
@@ -246,7 +271,7 @@ const Portrait=(()=>{
   listen(window,'resize',resize)
   resize();sync();loadArt(index)
   cleanup=()=>{
-   loadToken++;stop();clearTimeout(tapTimer);clearTimeout(notice);controller.abort();cleanup=()=>{}
+   loadToken++;dropGaze();su?.dispose();stop();clearTimeout(tapTimer);clearTimeout(notice);controller.abort();cleanup=()=>{}
   }
  }
  return {open,readRoute,dispose:()=>cleanup()}

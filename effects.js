@@ -214,5 +214,5 @@ const FX = (()=>{
   if(a.startsWith('dress')){outfit=+a.slice(-1);updateScene()}
  }
  preferences()
- return {studio,stop,act:actFx,settings,side,portrait,body,react,played,won,rival,preferences}
+ return {muted:()=>prefs.mute,studio,stop,act:actFx,settings,side,portrait,body,react,played,won,rival,preferences}
 })()

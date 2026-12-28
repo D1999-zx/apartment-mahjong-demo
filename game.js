@@ -88,7 +88,7 @@ function home(){
  root.innerHTML=`<div class="cover"><img src="${pic(i)}" alt="${c.name}"></div>
  <header><h1><img src="assets/logo.webp" alt="爱情公寓麻将"><em>成人版</em></h1><nav>${trying?btn('endTrial','退出试打','pill'):skip()}${help()}${btn('settings',icon('settings',19),'circle','设置')}</nav></header>
  <div class="intro"><div class="featured"><div class="room"><i></i> ROOM ${c.room} <i></i></div>
- ${btn('fx:visit',icon('sparkle',17)+'表情与特效','stage-link','苏曼表情与特效演示')}${btn('photo',icon('expand',16)+'看大图','photo-link','全屏查看'+c.name)}</div>
+ ${btn('fx:visit',icon('sparkle',17)+'表情与特效','stage-link','苏曼表情与特效演示')}${btn('photo',icon('expand',16)+(i===0?'动态互动':'看大图'),'photo-link',(c.id===0?'动态互动 · ':'')+'全屏查看'+c.name)}</div>
  <div class="heroName"><strong>${c.name}</strong><span>${c.job}　·　${c.age} 岁</span></div>
  ${btn('say',icon('chat',20)+'<span>'+(talkIndex%2?chatAt(i,u.v).speech:c.line)+'</span>','line')}
  <div class="homeLove">${open?icon('heart',18)+'<b>好感度</b><strong>'+u.v+'</strong><small>/ 100</small>'+bar(u.v)+'<span>'+STAGES[stage(u.v)]+'</span>':icon('lock',16)+'任一搭档首次满好感，可按顺序解锁'}</div>
@@ -377,7 +377,7 @@ function table(){
  <div class="stage${closer?' nearer':''}"><div class="figure">${S.id===0?FX.body(v,g.face):`<img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">`}
  ${[2,4,3,5,v<20?0:1].map((k,j)=>btn('touch:'+k,'','zone z'+j,touchNames[k])).join('')}</div>
  <button class="bubble${S.id===0?' with-face':''}" data-go="chat">${S.id===0?FX.portrait(g.face):''}<b>${g.tone} ${icon('chat',13)}</b><p>${g.speech}</p>${g.feedback?'<small>'+g.feedback+'</small>':''}</button>
- <div class="interact">${btn('photo',icon('expand',16)+'大图','glass bigview','全屏查看'+c.name)}${btn('waist',icon('lens',17)+(closer?'全身':'半身'),'glass')}${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
+ <div class="interact">${btn('photo',icon('expand',16)+'大图','glass bigview',(c.id===0?'动态互动 · ':'')+'全屏查看'+c.name)}${btn('waist',icon('lens',17)+(closer?'全身':'半身'),'glass')}${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
  </div>${board()}`
  FX.preferences();schedule()
 }

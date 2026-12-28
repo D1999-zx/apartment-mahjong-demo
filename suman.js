@@ -11,10 +11,10 @@ const SumanLive=(()=>{
  }
  // 内眼角、眼裂上缘、外眼角、下缘和虹膜中心逐幅标定。闭眼时只扫过眼裂，不替换脸部。
  const eyes=[
- [[412,168,404,160,390,164,382,176,391,185,401,176,397,169],[437,155,442,141,454,135,468,135,462,148,450,152,452,142]],
- [[414,168,403,160,392,164,383,176,392,184,402,177,398,169],[438,155,443,141,456,134,469,134,461,149,449,152,453,141]],
  [[413,165,404,158,391,161,383,175,393,182,404,174,398,167],[438,153,443,140,456,133,469,134,462,147,449,150,453,140]],
- [[418,178,413,171,406,168,401,173,404,182,410,183,412,177],[439,169,443,156,457,152,469,152,464,163,452,167,458,158]]
+ [[413,165,404,158,391,161,383,175,393,182,404,174,398,167],[438,153,443,140,456,133,469,134,462,147,449,150,453,140]],
+ [[413,165,404,158,391,161,383,175,393,182,404,174,398,167],[438,153,443,140,456,133,469,134,462,147,449,150,453,140]],
+ [[419,178,417,170,407,167,400,174,404,185,412,182,413,176],[439,170,443,154,458,150,473,151,465,165,453,167,458,159]]
  ]
  function face(holder,art,id){
   const canvas=layer(holder,'su-eyes',364,112,128,90,2)
@@ -127,11 +127,11 @@ const SumanLive=(()=>{
    blinkAt=performance.now()+3800
   }
   // 只对姿态做临界阻尼，重听或换触点时保留速度。嘴型始终按录音进度取值。
-  const joints=['AngleZ','BrowLY','Cheek','Breath','BodyAngleX','ArmL','HandL','Skirt','Leg','Ankle','HairFront','MouthForm']
+  const joints=['AngleZ','BrowLY','Cheek','Breath','BodyAngleX','ArmL','HandL','ArmR','HandR','Skirt','Leg','Ankle','HairFront','MouthForm']
   const pose=Object.fromEntries(joints.map(k=>[k,{value:0,v:0}]))
   function settle(p,dt){
    for(const key of joints){
-    const q=pose[key],rate=key==='MouthForm'?42:key==='BrowLY'?28:17
+    const q=pose[key],rate=key==='MouthForm'?42:key==='BrowLY'?28:id!==2&&key==='Skirt'?14:17
     const target=Math.max(-1,Math.min(1,p[key]||0)),err=q.value-target
     const j=q.v+rate*err,d=Math.exp(-rate*dt)
     q.value=target+(err+j*dt)*d;q.v=(q.v-rate*j*dt)*d
@@ -158,7 +158,7 @@ const SumanLive=(()=>{
    p.HairFront+=.22*Math.sin(cycle-.91)+.09*Math.sin(phase*1.91)
    p.Skirt+=.12*Math.sin(cycle-1.13)
    settle(p,dt)
-   if(id===2&&rig){
+   if(rig){
     const span=holder.getBoundingClientRect().width
     const sharp=span>720&&span*(window.devicePixelRatio||1)>1090
     const w=sharp?1330:887
@@ -294,7 +294,7 @@ const SumanLive=(()=>{
   reel.className='su-reel';reel.type='button';reel.hidden=true
   reel.title='连续欣赏苏曼的七个互动动作，轻触人物可随时接手'
   hint.after(reel)
-  const gestures=[2,6,3,4,5,0,1],marks=[[426,182],[468,396],[287,823],[454,707],[473,1096],[459,1628],[303,376]]
+  const gestures=()=>SuPose.tour[id]
   let index=-1,timer=0
   function indicate(){
    reel.setAttribute('aria-pressed',index>=0)
@@ -304,9 +304,9 @@ const SumanLive=(()=>{
    clearTimeout(timer);index=-1;indicate()
   }
   function advance(){
-   if(++index===gestures.length){endReel();return}
-   stamp=gestures[index]
-   const [x,y]=marks[stamp]
+   if(++index===gestures().length){endReel();return}
+   stamp=gestures()[index]
+   const [x,y]=SuPose.marks[id][stamp]
    pointed={x,y,top:stamp===4||stamp===5};indicate();play(stamp)
   }
   function later(ms){
@@ -329,7 +329,7 @@ const SumanLive=(()=>{
    live.title=light?'轻量模式保留眨眼和视线，点造型可重新加载模型':'切换苏曼动态与静态'
    live.setAttribute('aria-pressed',!still&&!reduced())
    const enabled=!still&&!reduced()
-   reel.hidden=!(id===2&&enabled&&host.dataset.renderer==='model')
+   reel.hidden=!(enabled&&host.dataset.renderer==='model')
    if(reel.hidden&&index>=0)hush()
    hint.hidden=!reel.hidden
    anim?.toggle(enabled)
@@ -357,7 +357,7 @@ const SumanLive=(()=>{
     const v=track.p[a]
     p[SuSpeech.keys[a]]=(v[j]+((v[j+1]??v[j])-v[j])*k)/100
    }
-   return p
+   return SuPose.drive(p,id,current.n,t,track.ms/1000)
   }
   function fade(delay){
    clearTimeout(hold)
@@ -384,7 +384,7 @@ const SumanLive=(()=>{
    dialog.style.setProperty('--face-edge',Math.min(innerHeight*.34,edge+12)+'px')
    dialog.classList.toggle('at-top',top)
    dialog.hidden=false;dialog.dataset.line=n;dialog.dataset.voice=style
-   current={track:SuSpeech[style][n],silent:muted,start:performance.now()}
+   current={n,track:SuSpeech[style][n],silent:muted,start:performance.now()}
    fade(muted?3600:9200)
    later(muted?current.track.ms+490:current.track.ms+6200)
    if(!muted){
@@ -401,7 +401,7 @@ const SumanLive=(()=>{
    const {x,y,n}=hit
    if(n<0)return false
    endReel();stamp=n+7*(used[n]++%2)
-   pointed={x,y,top:e.clientY>innerHeight*.62||(id===2&&n===5&&e.clientY>innerHeight*.43)}
+   pointed={x,y,top:e.clientY>innerHeight*.62||(n===5&&e.clientY>innerHeight*.43)}
    spark.hidden=false;spark.style.left=e.clientX+'px';spark.style.top=e.clientY+'px'
    if(!reduced())spark.animate([{opacity:.98,transform:'scale(.4)'},{opacity:0,transform:'scale(1.8)'}],{duration:570})
    play(stamp);return true

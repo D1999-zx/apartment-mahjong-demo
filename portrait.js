@@ -21,7 +21,7 @@ const Portrait=(()=>{
  function show(id,requested,opening){
   const c=CAST[id],u=S.users[id],hd=id===0,options=hd?looks:['日常','滑肩','约会']
   const allowed=i=>hd||(i===0||u.open&&i<=suit(u.v))
-  const asset=i=>hd?src(i===2?'assets/red-pose.webp':'assets/focus'+i+'.webp'):bodyArt(id,i*40)
+  const asset=i=>hd?src(SuPuppet.artwork(i)):bodyArt(id,i*40)
   let index=options[requested]&&allowed(requested)?requested:0
   const controller=new AbortController(),listen=(el,kind,f,opts={})=>el.addEventListener(kind,f,{...opts,signal:controller.signal})
   let raster=1,cam={z:1,x:0,y:0},W,H,w,h,focus=opening,frame=0,wait=0,playing=false,tapTimer=0,lastTap=null,loadToken=0,locked=false
@@ -189,7 +189,7 @@ const Portrait=(()=>{
   buttons.forEach(b=>listen(b,'click',()=>run(b.dataset.camera)))
   // 两根手指之间的点固定在原画同一位置，松开一根手指后重新计算拖动起点。
   const fingers=new Map()
-  let base=null,moved=false,began=0,following=false,gazeTimer=0
+  let touchStart=null,base=null,moved=false,began=0,following=false,gazeTimer=0
   function dropGaze(){
    clearTimeout(gazeTimer)
    if(following&&hint)sync()
@@ -204,6 +204,7 @@ const Portrait=(()=>{
   listen(area,'pointerdown',e=>{
    if(e.button!==0||fingers.size>=2)return
    clearTimeout(tapTimer);dropGaze()
+   touchStart=su?.point(e)
    const interrupted=playing
    if(interrupted){free();lastTap=null}
    cancelAnimationFrame(frame)
@@ -244,7 +245,7 @@ const Portrait=(()=>{
     lastTap=null
     if(cam.z>1.08)setShot(0);else zoom(2.55,here.x,here.y,true)
    }else{
-    const hit=su?.point(e)
+    const hit=touchStart||su?.point(e)
     lastTap={...here,time:now}
     tapTimer=setTimeout(()=>{
      lastTap=null

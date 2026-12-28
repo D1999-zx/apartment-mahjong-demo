@@ -1,11 +1,15 @@
 // 苏曼专用 MOC3 V3.00 播放器。只读取随演示一起发布的四个模型。
-// 每个网格读取自身的参数绑定和关键形状，红裙按头颈、脊柱、左右臂、衣料与头发分别绑定。
+// 每个网格读取自身的参数绑定和关键形状，四套造型按头颈、脊柱、左右臂、衣料与头发分别绑定。
 // 纹理采用原画的 WebP 版本。眼睑和红晕由 suman.js 中的高清图层绘制。
 const SuPuppet=(()=>{
- const cache=new Map()
+ const cache=new Map(),texturesByName=new Map()
+ function artwork(n){
+  const k=SuPose.names[n]
+  return 'assets/'+k+'-pose.webp'
+ }
  let offline
  async function load(i){
-  const binary='assets/suman-'+i+'.moc3',picture='assets/focus'+i+'.webp'
+  const binary='assets/suman-'+i+'.moc3'
   let data=typeof DATA!=='undefined'?DATA:null
   if(!data&&location.protocol==='file:'){
    offline??=new Promise((resolve,reject)=>{
@@ -20,13 +24,17 @@ const SuPuppet=(()=>{
    im.src=data?data[file]:file;await im.decode()
    return im
   }
-  const pages=i===2?await Promise.all(['assets/red-0.webp','assets/red-1.webp'].map(readArt)):null
+  const files=['assets/'+(i===3?'turn':'red')+'-0.webp','assets/'+SuPose.names[i]+'-1.webp']
+  const pages=await Promise.all(files.map(file=>{
+   if(!texturesByName.has(file))texturesByName.set(file,readArt(file).catch(e=>{texturesByName.delete(file);throw e}))
+   return texturesByName.get(file)
+  }))
   if(data){
    const raw=atob(data[binary].split(',')[1]),bytes=new Uint8Array(raw.length)
    for(let n=0;n<raw.length;n++)bytes[n]=raw.charCodeAt(n)
-   return {buf:bytes.buffer,art:pages||await readArt(picture)}
+   return {buf:bytes.buffer,art:pages}
   }
-  const r=await fetch(binary+'?v=18')
+  const r=await fetch(binary+'?v=19')
   if(!r.ok)throw Error('model '+r.status)
   return {buf:await r.arrayBuffer(),art:pages}
  }
@@ -35,7 +43,7 @@ const SuPuppet=(()=>{
   const at=i=>d.getUint32(64+i*4,true),num=(i,j)=>d.getInt32(at(i)+4*j,true)
   const name=(k,i)=>new TextDecoder().decode(new Uint8Array(buf,at(k)+i*64,64)).split('\0')[0]
   const vec=(k,j,n)=>new Float32Array(buf,at(k)+4*j,n)
-  if(d.getUint32(0)!==0x4d4f4333||d.getUint8(4)!==1||![1,6].includes(num(0,2))||num(0,5)!==15)throw Error('unexpected model layout')
+  if(d.getUint32(0)!==0x4d4f4333||d.getUint8(4)!==1||num(0,2)!==6||![15,17].includes(num(0,5)))throw Error('unexpected model layout')
   function binding(id,warp){
    const k=warp?19:34,bind=num(k,id),first=num(k+1,id),count=num(k+2,id)
    const size=2*num(warp?22:43,id),xyz=new Float32Array(size)
@@ -89,7 +97,6 @@ const SuPuppet=(()=>{
    if(/^Art(Lid|Flush)/.test(label))continue
    const key=binding(i,false),child=num(40,i),page=num(41,i)
    const uv=vec(78,num(44,i),num(43,i)*2).slice()
-   if(groups.length===1)for(let n=0;n<uv.length;n++)uv[n]*=1024/887
    const triangles=new Uint16Array(buf,at(79)+num(45,i)*2,num(46,i))
    meshes.push({uv,triangles,label,page,pose:(p,grid)=>child>=0?parent(key(p),grid,child):key(p)})
   }
@@ -101,28 +108,8 @@ const SuPuppet=(()=>{
   }
   return {meshes,neck,faceFrame}
  }
- // 在屏幕空间合成静止的房间。四套轮廓按原画标定，只保留接触边缘的窄过渡。
- // 轮廓内外同时检查原位与当前覆盖范围，抬手后不会在身后露出旧指尖。
- function silhouette(id){
-  const plate=document.createElement('canvas')
-  plate.width=887;plate.height=1774
-  const g=plate.getContext('2d')
-  const shapes=[
-   'M302 104 Q362 -14 462 27 Q550 40 569 190 L605 275 641 302 653 452 665 497 658 534 679 595 667 662 640 712 669 838 612 856 611 894 568 892 486 1120 498 1200 461 1399 502 1510 355 1510 399 1388 357 1191 365 1054 319 899 315 920 267 889 253 840 259 801 233 795 239 656 256 601 202 550 183 444 221 340 269 273Z',
-   'M320 90 Q397 -36 512 47 L568 161 597 286 652 301 660 394 680 416 703 516 683 590 650 650 693 831 633 846 621 908 571 887 499 1111 514 1190 474 1401 508 1512 361 1512 405 1366 354 1200 368 1049 319 915 257 882 265 847 216 825 258 698 210 625 236 578 178 519 194 410 223 331 271 263Z',
-   'M301 138 Q362 -31 479 35 L575 143 574 221 636 305 674 468 645 539 584 553 630 617 619 652 643 859 622 905 593 887 536 1113 548 1220 486 1508 346 1508 368 1230 416 1060 355 896 340 896 327 843 321 816 329 918 303 917 264 873 263 840 277 766 301 648 247 636 203 502 220 362 268 269Z',
-   'M337 107 Q423 -25 511 40 L578 111 596 286 640 327 626 536 661 767 689 859 676 911 633 939 622 822 596 893 573 901 490 1110 538 1278 561 1542 492 1542 450 1324 423 1496 363 1496 399 1171 384 1064 355 929 310 968 300 856 285 895 306 913 247 896 245 830 280 645 255 594 219 560 186 417 227 308 279 267Z'
-  ]
-  const path=new Path2D(shapes[id])
-  g.lineCap=g.lineJoin='round';g.strokeStyle=g.fillStyle='#fff'
-  for(const [width,alpha]of [[34,.07],[28,.18],[22,.37],[16,.64],[10,1]]){
-   g.lineWidth=width;g.globalAlpha=alpha;g.stroke(path)
-  }
-  g.fill(path)
-  return plate
- }
- // 触点逆映射到刚画过的三角面，按绘制顺序排除透明区。仅红裙使用。
- function picker(meshes,images){
+ // 触点逆映射到刚画过的三角面，按绘制顺序排除透明区。
+ function picker(meshes,images,id){
   const alpha=images.map(im=>{
    const c=document.createElement('canvas');c.width=c.height=2048
    const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0)
@@ -144,9 +131,13 @@ const SuPuppet=(()=>{
      if(u<0||w<0||u+w>1)continue
      const U=(uv[a]*(1-u-w)+uv[b]*u+uv[c]*w)*2048,V=(uv[a+1]*(1-u-w)+uv[b+1]*u+uv[c+1]*w)*2048
      if(alpha[page][Math.floor(V)*2048+Math.floor(U)]<72)break
-     if(label==='ArtHead')return ((U-1558)/279)**2+((V-608)/324)**2<1?0:6
-     if(label.endsWith('Leg'))return V>1325?5:4
-     if(label==='ArtBodice')return V>663?3:1
+     if(label==='ArtHead'){
+      const face=id===3?((U-1441)/286)**2+((V-611)/323)**2:((U-1558)/279)**2+((V-608)/324)**2
+      return face<1?0:6
+     }
+     if(label.endsWith('Leg'))return V>(id===2?1325:id===3?1675:1706)?5:4
+     if(label==='ArtPocket')return V>559?2:1
+     if(label==='ArtBodice')return V>[460,406,663,402][id]?3:1
      if(label==='ArtWrap')return 3
      if(label==='ArtMane'||label==='ArtRinglet')return 6
      return 2
@@ -158,7 +149,6 @@ const SuPuppet=(()=>{
  function stage(canvas,art,model,id){
   const gl=canvas.getContext('webgl',{alpha:false,premultipliedAlpha:false,antialias:false,powerPreference:'low-power'})
   if(!gl)throw Error('no WebGL')
-  const red=Array.isArray(art)
   let program=gl.createProgram()
   function shader(kind,s){
    const a=gl.createShader(kind);gl.shaderSource(a,s);gl.compileShader(a)
@@ -168,27 +158,25 @@ const SuPuppet=(()=>{
   shader(gl.VERTEX_SHADER,`attribute vec2 pos,tex;varying vec2 uv;
    void main(){gl_Position=vec4(pos.x*2.,pos.y,0.,1.);uv=tex;}`)
   shader(gl.FRAGMENT_SHADER,`precision highp float;varying vec2 uv;
-   uniform sampler2D atlas;uniform sampler2D coverage;uniform vec4 lip;uniform float openY;
+   uniform sampler2D atlas;uniform vec4 lip;uniform float openY;
    void main(){
     vec4 color=texture2D(atlas,uv);
     if(openY>0.){
-     vec2 p=${red?'(2048.*uv-vec2(904.,4.))*(1254.*.224/1136.)+vec2(274.,15.)':'vec2(887.,1774.)*uv'}-lip.xy;
+     vec2 p=(2048.*uv-vec2(904.,4.))*(1254.*${id===3?'.215':'.224'}/1136.)+${id===3?'vec2(316.5,27.5)':'vec2(274.,15.)'}-lip.xy;
      float c=cos(lip.z),s=sin(lip.z);
      float u=(p.x*c+p.y*s)/lip.w;
      float h=-s*p.x+c*p.y+1.95*u*u;
      float shade=smoothstep(-.5,.72,h)*(1.-smoothstep(1.45,2.76,h))*(1.-smoothstep(.30,.86,abs(u)));
      color.rgb=mix(color.rgb,mix(vec3(.23,.022,.065),vec3(.72,.16,.26),smoothstep(.65,2.6,h)),shade*sqrt(openY));
     }
-    ${red?'gl_FragColor=color;':`vec2 screen=vec2(gl_FragCoord.x/887.,1.-gl_FragCoord.y/1774.);
-    float w=max(texture2D(coverage,uv).a,texture2D(coverage,screen).a);
-    gl_FragColor=mix(texture2D(atlas,screen),color,w);`}
+    gl_FragColor=color;
    }`)
   gl.linkProgram(program)
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
   gl.useProgram(program)
   const pos=gl.getAttribLocation(program,'pos'),uv=gl.getAttribLocation(program,'tex')
   const open=gl.getUniformLocation(program,'openY')
-  gl.uniform4fv(gl.getUniformLocation(program,'lip'),[[446.1,202.9,-.476,20.5],[447.8,202,-.484,20.4],[445.9,199.25,-.461,20.6],[443,217.9,-.278,16.9]][id])
+  gl.uniform4fv(gl.getUniformLocation(program,'lip'),id===3?[444.3,217.6,-.266,16.2]:[445.9,199.25,-.461,20.6])
   gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(uv)
   function upload(image,mip){
    const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture)
@@ -200,16 +188,9 @@ const SuPuppet=(()=>{
    return texture
   }
   const textures=[]
-  if(red){
    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
    for(const im of art)textures.push(upload(im,true))
-  }else{
-   textures.push(upload(art,false))
-   gl.activeTexture(gl.TEXTURE1);textures.push(upload(silhouette(id),false))
-   gl.uniform1i(gl.getUniformLocation(program,'coverage'),1)
-   gl.activeTexture(gl.TEXTURE0)
-  }
   const buffer=(kind,v,flag=gl.STATIC_DRAW)=>{
    const b=gl.createBuffer();gl.bindBuffer(kind,b);gl.bufferData(kind,v,flag);return b
   }
@@ -220,9 +201,9 @@ const SuPuppet=(()=>{
   }
   const draw=P=>{
    const grid=model.neck(P)
-   if(red)gl.viewport(0,0,canvas.width,canvas.height)
+   gl.viewport(0,0,canvas.width,canvas.height)
    for(const m of model.meshes){
-    if(red)gl.bindTexture(gl.TEXTURE_2D,textures[m.page])
+    gl.bindTexture(gl.TEXTURE_2D,textures[m.page])
     gl.bindBuffer(gl.ARRAY_BUFFER,m.coords)
     gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0)
     gl.bindBuffer(gl.ARRAY_BUFFER,m.vertex)
@@ -234,7 +215,7 @@ const SuPuppet=(()=>{
    }
    return model.faceFrame(grid)
   }
-  if(red)draw.pick=picker(model.meshes,art)
+  draw.pick=picker(model.meshes,art,id)
   draw.release=()=>{
    for(const m of model.meshes)for(const key of ['coords','vertex','indices'])gl.deleteBuffer(m[key])
    for(const tex of textures)gl.deleteTexture(tex)
@@ -254,11 +235,11 @@ const SuPuppet=(()=>{
   canvas.className='su-layer su-body';canvas.style.cssText='inset:0;width:100%;height:100%'
   canvas.dataset.rig='suman-'+id
   const draw=stage(canvas,art||im,read(buf),id)
-  if(id===2)canvas.dataset.layers='red'
+  canvas.dataset.layers=SuPose.names[id]
   draw({MouthOpenY:0})
   canvas.addEventListener('webglcontextlost',()=>{if(valid()){canvas.remove();onLost()}})
   im.after(canvas)
   return {draw,canvas}
  }
- return {open,prepare}
+ return {open,prepare,artwork}
 })()

@@ -1,140 +1,13 @@
-// 苏曼 · 局部骨骼与衣料。以 887 × 1774 原画为坐标系，脸部不参与身体骨骼计算。
+// 苏曼 · 承重与姿态。以 887 × 1774 原画为坐标系，眼睑和表情跟随同一姿态。
 const SumanLive=(()=>{
  const W=887,H=1774,pi=Math.PI
  const sat=n=>Math.max(0,Math.min(n,1)),smooth=n=>(n=sat(n),n*n*(3-2*n))
- const release=(a,b,t)=>smooth((t-a)/(b-a))
  function layer(parent,name,x,y,w,h,res=1){
   const canvas=document.createElement('canvas')
   canvas.width=w*res;canvas.height=h*res;canvas.className='su-layer '+name
   canvas.style.cssText='left:'+100*x/W+'%;top:'+100*y/H+'%;width:'+100*w/W+'%;height:'+100*h/H+'%'
   parent.append(canvas)
   return canvas
- }
- // 胸廓和肩线、垂下的发束、腰带和裙边是独立的受力区域。沿深度轴投影，固定颈部和腰部。
- const rig=[
-  [477,440,306,219,260,551,875,580],
-  [473,423,320,215,266,556,884,596],
-  [476,419,313,230,282,559,891,605],
-  [493,380,363,243,306,403,887,363]
- ]
- function sculpt(holder,art,id){
-  const [cx,cy,shoulder,l,r,knot,hem,tip]=rig[id]
-  const canvas=layer(holder,'su-body',162,210,540,780)
-  const gl=canvas.getContext('webgl',{alpha:false,antialias:false,premultipliedAlpha:false,powerPreference:'low-power'})
-  function make(){
-   const pts=[],tri=[],dx=4,cols=540/dx+1
-   for(let j=0;j<=780;j+=dx)for(let i=0;i<=540;i+=dx){
-    const x=i+162,y=j+210
-    const edge=id===3?252:236
-    const jaw=1-release(356,392,x)*release(544,510,x)*(1-release(edge,edge+34,y))
-    const fade=jaw*release(0,35,i)*release(540,514,i)*release(0,35,j)*release(780,748,j)
-    const muscle=(X,Y,R,T)=>smooth(1-((x-X)/R)**2-((y-Y)/T)**2)*fade
-    let ribs=muscle(cx,cy,168,177),clavicle=muscle(cx-10,shoulder,198,108)
-    let shawl=muscle(cx+6,cy+16,224,213)
-    const lo=l+(r-l)*sat((y-290)/245),root=release(214,431,y)
-    let hair=release(199,219,x)*fade*root*release(648,552,y)*release(lo-83,lo-22,x)*release(lo+83,lo+5,x)
-    if(!id)hair+=.74*muscle(347,433,47,103)
-    let silk=muscle(knot,hem-74,112,147)*.7+muscle(tip,hem-9,59,116)
-    let hemW=muscle(470,hem-35,152,113)*.7
-    const hip=muscle(cx,670,184,153)
-    const rest=(ribs*.95+clavicle*.43+hip+.34*silk+.2*shawl)*64
-    pts.push(x,y,rest,ribs,clavicle,shawl,hair,silk,hemW,hip)
-    if(i&&j){const n=pts.length/10-1;tri.push(n-cols-1,n-cols,n,n,n-1,n-cols-1)}
-   }
-   const program=gl.createProgram()
-   function shader(kind,code){
-    const s=gl.createShader(kind);gl.shaderSource(s,code);gl.compileShader(s)
-    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s))
-    gl.attachShader(program,s);gl.deleteShader(s)
-   }
-   shader(gl.VERTEX_SHADER,`precision highp float;
-    attribute vec3 pose,body;
-    attribute vec4 fabric;
-    uniform vec4 state;
-    uniform vec2 anchor;
-    varying vec2 tex;
-    varying float light;
-    void main(){
-     vec2 xy=pose.xy;
-     float t=state.x,b=state.y,w=state.z,response=state.w;
-     float scale=1560.;
-     vec2 rel=xy-anchor;
-     vec3 p=vec3(rel*(1.-pose.z/scale),pose.z);
-     // 浅呼吸。肋骨上举，外套随肩线运动，胸骨沿相机方向抬起。
-     p.z+=b*(body.x*11.+body.y*2.5+body.z*2.);
-     p.y-=b*dot(body,vec3(3.1,3.8,1.5));
-     p.x+=b*body.z*rel.x*.009;
-     float phase=.011*(xy.y-320.);
-     float hair=sin(t*1.9-phase)+.48*sin(t*3.2-phase*1.4);
-     p.x+=(hair*5.5+w)*fabric.x;
-     p.z+=cos(t*1.9-phase)*6.*fabric.x;
-     p.y+=sin(phase+t*1.4)*1.8*fabric.x;
-     float cloth=sin(t*1.55-xy.x*.018+phase)+.48*sin(t*2.9-phase);
-     p.x+=fabric.y*(3.2*cloth+.46*w+response*2.)+fabric.z*1.8*cloth;
-     p.z+=fabric.y*7.*cloth;
-     p.y+=fabric.z*1.8*cloth+fabric.y*2.2*cos(phase+t*1.8);
-     vec2 screen=anchor+p.xy*scale/(scale-p.z);
-     gl_Position=vec4((screen-vec2(162.,210.))/vec2(270.,-390.)+vec2(-1.,1.),0.,1.);
-     tex=xy/vec2(887.,1774.);
-     light=1.+.023*b*body.x+.029*cloth*(fabric.y+fabric.z)+.012*fabric.w*sin(t*1.2+xy.x*.05);
-    }`)
-   shader(gl.FRAGMENT_SHADER,`precision highp float;
-    uniform sampler2D image;
-    varying vec2 tex;varying float light;
-    void main(){gl_FragColor=vec4(texture2D(image,tex).rgb*light,1.);}`)
-   gl.linkProgram(program)
-   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error('shader link')
-   gl.useProgram(program)
-   const buffer=(target,data)=>{let v=gl.createBuffer();gl.bindBuffer(target,v);gl.bufferData(target,data,gl.STATIC_DRAW);return v}
-   let vbo=buffer(gl.ARRAY_BUFFER,new Float32Array(pts)),ibo=buffer(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(tri))
-   for(let [name,n,offset] of [['pose',3,0],['body',3,12],['fabric',4,24]]){
-    let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,n,gl.FLOAT,false,40,offset)
-   }
-   const texture=gl.createTexture()
-   gl.bindTexture(gl.TEXTURE_2D,texture)
-   for(let key of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,key,gl.CLAMP_TO_EDGE)
-   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
-   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,art)
-   gl.uniform2f(gl.getUniformLocation(program,'anchor'),cx,cy)
-   const loc=gl.getUniformLocation(program,'state')
-   const draw=(time,b,w,f)=>{gl.uniform4f(loc,time,b,w,f);gl.drawElements(gl.TRIANGLES,tri.length,gl.UNSIGNED_SHORT,0)}
-   draw.release=()=>{gl.deleteTexture(texture);gl.deleteBuffer(vbo);gl.deleteBuffer(ibo);gl.deleteProgram(program);gl.getExtension("WEBGL_lose_context")?.loseContext()}
-   return draw
-  }
-  function fallback(){
-   const plate=layer(holder,'su-soft',162,210,540,780),g=plate.getContext('2d')
-   g.translate(-162,-210)
-   // 本地文件或关闭 WebGL 时仍可用。柔边限制每个活动区，只绘制原画对应区域。
-   const parts=[]
-   function zone(x,y,a,b){
-    const mask=document.createElement('canvas');mask.width=a*2;mask.height=b*2
-    const z=mask.getContext('2d'),m=z.createRadialGradient(a,b,0,a,b,a)
-    m.addColorStop(0,'#fff');m.addColorStop(.48,'#fff');m.addColorStop(1,'#fff0')
-    z.translate(0,b);z.scale(1,b/a);z.translate(0,-b);z.fillStyle=m;z.fillRect(0,b-a,a*2,a*2)
-    const mat=document.createElement('canvas');mat.width=a*2;mat.height=b*2
-    const t=mat.getContext('2d')
-    parts.push((dx,dy,s)=>{
-     t.globalCompositeOperation='copy';t.drawImage(mask,0,0);t.globalCompositeOperation='source-in'
-     t.drawImage(art,x-a/s-dx,y-b/s-dy,2*a/s,2*b/s,0,0,2*a,2*b)
-     g.drawImage(mat,x-a,y-b)
-    })
-   }
-   zone(cx,cy-15,174,id===3?112:151);zone(r,437,65,158);zone(tip,hem-33,81,116);zone(462,hem-54,130,82)
-   return (t,b,w,f)=>{
-    g.clearRect(162,210,540,780)
-    parts[0](0,-3.1*b,1+.008*b);parts[1](3*Math.sin(t*1.8)+w,0,1)
-    parts[2](3.1*Math.sin(t*1.6)+f*1.5,1.6*Math.sin(t*1.5+1),1);parts[3](0,1.3*Math.cos(t*1.6),1)
-   }
-  }
-  try{
-   if(gl){
-    const paint=make()
-    canvas.addEventListener('webglcontextlost',()=>canvas.hidden=true)
-    paint(0,0,0,0);return paint
-   }
-  }catch{}
-  gl?.getExtension('WEBGL_lose_context')?.loseContext()
-  canvas.remove();return fallback()
  }
  // 内眼角、眼裂上缘、外眼角、下缘和虹膜中心逐幅标定。闭眼时只扫过眼裂，不替换脸部。
  const eyes=[
@@ -231,11 +104,11 @@ const SumanLive=(()=>{
   const blush=layer(holder,'su-cheeks',366,133,161,90)
   const pink=blush.getContext('2d');pink.translate(-366,-133);flush(pink,id);blush.style.opacity=0
   const ctx=portrait.getContext('2d')
-  let rig=null,soft=null,disposed=false
+  let rig=null,disposed=false
   function fallback(){
-   if(disposed||soft)return
+   if(disposed)return
    holder.dataset.renderer='light'
-   rig=null;soft=sculpt(holder,art,id)
+   rig=null
    for(const c of holder.querySelectorAll('.su-layer'))c.style.display=paused?'none':''
   }
   SuPuppet.open(holder,art,id,()=>!disposed,fallback).then(r=>{
@@ -244,45 +117,55 @@ const SumanLive=(()=>{
    rig=r;rig.canvas.style.display=paused?'none':''
   }).catch(e=>{console.warn('苏曼模型加载失败，使用轻量动效',e);fallback()})
   let raf,then=0,born=performance.now(),blinkAt=born+1460,next=0,phase=0,paused=false
-  let x=0,y=0,vx=0,vy=0,tx=0,ty=0,lastOver=0,wind=0,speed=0
+  let x=0,y=0,vx=0,vy=0,tx=0,ty=0,lastOver=0
   const watch=(u,v)=>{
-   tx=Math.tanh((u-435)/145);ty=Math.tanh((v-160)/173);lastOver=performance.now()
+   tx=.83*Math.tanh((u-435)/155);ty=.80*Math.tanh((v-160)/212);lastOver=performance.now()
   }
   const act=(part,px,py)=>{
    watch(px,py)
    blinkAt=performance.now()+3800
-   if(part===6)speed=6
+  }
+  // 只对姿态做临界阻尼，重听或换触点时保留速度。嘴型始终按录音进度取值。
+  const joints=['AngleZ','BrowLY','Cheek','Breath','BodyAngleX','ArmL','HandL','Skirt','Leg','Ankle','HairFront','MouthForm']
+  const pose=Object.fromEntries(joints.map(k=>[k,{value:0,v:0}]))
+  function settle(p,dt){
+   for(const key of joints){
+    const q=pose[key],rate=key==='MouthForm'?42:key==='BrowLY'?28:17
+    const target=Math.max(-1,Math.min(1,p[key]||0)),err=q.value-target
+    const j=q.v+rate*err,d=Math.exp(-rate*dt)
+    q.value=target+(err+j*dt)*d;q.v=(q.v-rate*j*dt)*d
+    p[key]=q.value
+   }
   }
   function frame(now){
    raf=requestAnimationFrame(frame)
-   if(now-then<(portrait.parentElement?.hidden===false?14:27)||document.hidden||paused)return
+   if(now-then<13||document.hidden||paused)return
    const dt=Math.min((now-then)/1000,.045);then=now
    phase+=dt
    if(now-lastOver>1560){tx=.19*Math.sin(phase*1.5);ty=.1*Math.sin(phase*1.06)}
    vx+=((tx-x)*162-vx*21)*dt;vy+=((ty-y)*162-vy*21)*dt
    x+=vx*dt;y+=vy*dt
-   speed+=((Math.sin(phase*1.23)+Math.sin(phase*2.5))*.9-wind*17-speed*3.1)*dt
-   wind+=speed*dt
    let elapsed=now-blinkAt
    if(elapsed>270){blinkAt=now+[3620,4690,2900,5280,3180][next++%5];elapsed=-1}
    const blink=smooth(elapsed/93)*(1-smooth((elapsed-126)/139))
    const p=sample(now)
    paint(Math.max(blink,1-p.EyeLOpen),x,y,Math.max(blink,1-p.EyeROpen))
-   const breath=Math.sin(phase*1.55-.45)*.72+.14*Math.sin(phase*3.1)+.09*Math.sin(phase*.6)
-   p.Breath+=breath*(1-.8*Math.abs(p.Breath))
-   p.HairFront+=.25*Math.sin(phase*1.6)+wind
-   p.Skirt+=.25*Math.sin(phase*1.35-.7)+wind*.13
-   if(rig)rig.draw(p)
-   else if(soft)soft(phase,p.Breath,p.HairFront,p.Skirt)
-   const z=rig?p.AngleZ:0,a=1+Math.abs(z)*(Math.cos(.064)-1),b=z*Math.sin(.064)
-   for(const [c,l,t] of [[eyes,364,112],[blush,366,133]]){
-    c.style.transformOrigin=(449-l)/(c===eyes?128:161)*100+'% '+(251-t)/90*100+'%'
-    c.style.transform='matrix('+[a,b,-b,a,0,0].join(',')+')'
+   // 吸气稍短，呼气稍长。微风仅带动发梢与衣料，触摸不再施加冲量。
+   const cycle=phase*1.38+.12*Math.sin(phase*.57)
+   const breath=.65*Math.sin(cycle-.32)+.09*Math.sin(cycle*2)
+   p.Breath+=breath*(1-.90*Math.abs(p.Breath))
+   p.HairFront+=.22*Math.sin(cycle-.91)+.09*Math.sin(phase*1.91)
+   p.Skirt+=.12*Math.sin(cycle-1.13)
+   settle(p,dt)
+   const [a,b,c,d,ox,oy]=rig?rig.draw(p):[1,0,0,1,0,0]
+   for(const [layer,l,t,w] of [[eyes,364,112,128],[blush,366,133,161]]){
+    layer.style.transformOrigin=(449-l)/w*100+'% '+(160-t)/90*100+'%'
+    layer.style.transform='translate('+100*ox/w+'%,'+100*oy/90+'%) matrix('+[a,b,c,d,0,0].join(',')+')'
    }
    blush.style.opacity=p.Cheek
    if(rig){
     rig.canvas.dataset.mouth=p.MouthOpenY.toFixed(3)
-    rig.canvas.dataset.angle=z.toFixed(3)
+    rig.canvas.dataset.angle=p.AngleZ.toFixed(3)
    }
    // 全身构图或脸移出视野时，复用正在播放的这一帧，不再生成第二张脸。
    if(portrait.parentElement?.hidden===false){
@@ -291,8 +174,8 @@ const SumanLive=(()=>{
     if(!portrait.hidden){
      ctx.setTransform(1,0,0,1,0,0)
      ctx.drawImage(rig?.canvas||art,336,id===3?70:54,206,206,0,0,206,206)
-     ctx.save();ctx.translate(449-336,251-(id===3?70:54));ctx.transform(a,b,-b,a,0,0)
-     ctx.drawImage(eyes,364-449,112-251,128,90);ctx.globalAlpha=p.Cheek
+     ctx.save();ctx.translate(449-336+ox,160-(id===3?70:54)+oy);ctx.transform(a,b,c,d,0,0)
+     ctx.drawImage(eyes,364-449,112-160,128,90);ctx.globalAlpha=p.Cheek
      ctx.drawImage(blush,366-449,133-251);ctx.restore()
     }
    }
@@ -305,7 +188,7 @@ const SumanLive=(()=>{
    else portrait.hidden=true
   }
   return {watch,act,toggle,dispose(){
-   disposed=true;cancelAnimationFrame(raf);rig?.draw.release();soft?.release?.()
+   disposed=true;cancelAnimationFrame(raf);rig?.draw.release()
    for(let c of holder.querySelectorAll('.su-layer'))c.remove()
   }}
  }

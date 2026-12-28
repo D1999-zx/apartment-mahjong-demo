@@ -67,6 +67,7 @@ const Portrait=(()=>{
   function loadArt(i){
    if(!allowed(i)){message('好感达到 '+(i===1?40:80)+' 点后开放此造型');return}
    su?.hush();const token=++loadToken
+   if(hd)SuPuppet.prepare(i).catch(()=>{})
    const im=new Image()
    im.alt=c.name+' · '+options[i];im.draggable=false
    canvas.setAttribute('aria-busy','true')
@@ -161,7 +162,7 @@ const Portrait=(()=>{
   function clearScreen(){
    su?.hush()
    root.classList.toggle('clean')
-   for(let panel of root.querySelectorAll('.folio-header,.photo-tools,.wardrobe'))panel.inert=root.classList.contains('clean')
+   for(let panel of root.querySelectorAll('.folio-header,.photo-tools,.wardrobe,.su-cast'))panel.inert=root.classList.contains('clean')
    resize()
   }
   function exit(){

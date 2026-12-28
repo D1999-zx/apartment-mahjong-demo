@@ -144,9 +144,9 @@ const SumanLive=(()=>{
  [[418,178,413,171,406,168,401,173,404,182,410,183,412,177],[439,169,443,156,457,152,469,152,464,163,452,167,458,158]]
  ]
  function face(holder,art,id){
-  const canvas=layer(holder,'su-eyes',364,112,128,90,1)
+  const canvas=layer(holder,'su-eyes',364,112,128,90,2)
   const g=canvas.getContext('2d')
-  g.translate(-364,-112)
+  g.scale(2,2);g.translate(-364,-112)
   function eye(data,n,blink,x,y){
    const [a,b,c,d,e,f,h,i,j,k,l,m,u,v]=data
    const sign=n?1:-1,far=id===3&&!n
@@ -177,12 +177,12 @@ const SumanLive=(()=>{
     g.globalAlpha=smooth(t*3)
     g.beginPath()
     g.moveTo(a-sign*.65,b+.75)
-    g.bezierCurveTo(c-2*sign,d-5,e,f-7,hx+sign*2,hy-5)
+    g.bezierCurveTo(c-2*sign,d-6.5,e,f-8.3,hx+sign*2,hy-5.9)
     g.lineTo(hx+sign*2,hy+1)
     g.bezierCurveTo(ex,ey+1,cx,cy+1,a-sign*.65,b+.75)
     g.save()
     g.fillStyle=shade
-    g.shadowColor=far?'#7e3d37':'#ab5551';g.shadowBlur=2.8;g.fill()
+    g.shadowColor=far?'#7e3d37':'#ab5551';g.shadowBlur=5.4;g.fill()
     g.shadowBlur=0;g.clip()
     const volume=g.createRadialGradient(u,v+3,0,u,v+3,far?10:16)
     volume.addColorStop(0,'#ffd6b938');volume.addColorStop(.48,'#e476692b')
@@ -198,7 +198,7 @@ const SumanLive=(()=>{
     g.lineTo(hx+sign*(far?2.8:5.5),hy-3.1)
     g.bezierCurveTo(hx,hy-1.4,ex,ey-3.2,cx,cy-.95)
     g.quadraticCurveTo((cx+a)/2,(cy+b)/2,a-sign*.45,b+.6)
-    g.shadowColor='#60132b';g.shadowBlur=1.3;g.fillStyle='#370f20';g.fill();g.shadowBlur=0
+    g.shadowColor='#60132b';g.shadowBlur=2.5;g.fillStyle='#370f20';g.fill();g.shadowBlur=0
     g.beginPath();g.moveTo(a,b)
     g.bezierCurveTo(cx,cy,ex,ey,hx,hy)
     g.strokeStyle='#260c18';g.lineWidth=1.24;g.stroke()
@@ -212,30 +212,51 @@ const SumanLive=(()=>{
    }
    g.restore()
   }
-  return (blink,x,y)=>{
+  return (blink,x,y,right=blink)=>{
    g.clearRect(364,112,128,90)
-   eye(eyes[id][0],0,blink,x,y);eye(eyes[id][1],1,blink,x,y)
+   eye(eyes[id][0],0,blink,x,y);eye(eyes[id][1],1,right,x,y)
   }
  }
- // 有阻尼的二阶响应。发梢比肩线更晚回落，眨眼分开计算闭合、停留与睁开。
- function animate(holder,art,id){
-  const body=sculpt(holder,art,id),paint=face(holder,art,id)
+ // 眼睑和腮红与颈部使用同一组变换。四幅图分别标注眼角、唇线和颧骨。
+ function flush(g,id){
+  for(const [x,y] of (id===3?[[417,192],[472,175]]:[[408,185],[466,158]])){
+   g.save();g.translate(x,y);g.rotate(id===3?-.28:-.48);g.scale(1,.54)
+   const r=g.createRadialGradient(0,0,1,0,0,22)
+   r.addColorStop(0,'#f54c5c54');r.addColorStop(.54,'#fc5d6e2a');r.addColorStop(1,'#ff557000')
+   g.fillStyle=r;g.fillRect(-24,-24,48,48);g.restore()
+  }
+ }
+ function animate(holder,art,id,sample,portrait){
+  const paint=face(holder,art,id),eyes=holder.querySelector('.su-eyes')
+  const blush=layer(holder,'su-cheeks',366,133,161,90)
+  const pink=blush.getContext('2d');pink.translate(-366,-133);flush(pink,id);blush.style.opacity=0
+  const ctx=portrait.getContext('2d')
+  let rig=null,soft=null,disposed=false
+  function fallback(){
+   if(disposed||soft)return
+   holder.dataset.renderer='light'
+   rig=null;soft=sculpt(holder,art,id)
+   for(const c of holder.querySelectorAll('.su-layer'))c.style.display=paused?'none':''
+  }
+  SuPuppet.open(holder,art,id,()=>!disposed,fallback).then(r=>{
+   if(!r||disposed)return
+   holder.dataset.renderer='model'
+   rig=r;rig.canvas.style.display=paused?'none':''
+  }).catch(e=>{console.warn('苏曼模型加载失败，使用轻量动效',e);fallback()})
   let raf,then=0,born=performance.now(),blinkAt=born+1460,next=0,phase=0,paused=false
-  let x=0,y=0,vx=0,vy=0,tx=0,ty=0,lastOver=0,wind=0,speed=0,hit=-100,response=-100
+  let x=0,y=0,vx=0,vy=0,tx=0,ty=0,lastOver=0,wind=0,speed=0
   const watch=(u,v)=>{
    tx=Math.tanh((u-435)/145);ty=Math.tanh((v-160)/173);lastOver=performance.now()
   }
   const act=(part,px,py)=>{
    watch(px,py)
-   if(part===0)blinkAt=performance.now()+185
-   if(part===6)speed+=34
-   response=phase;hit=part
+   blinkAt=performance.now()+3800
+   if(part===6)speed=6
   }
-  function step(now){
-   raf=requestAnimationFrame(step)
-   if(now-then<26||document.hidden)return
+  function frame(now){
+   raf=requestAnimationFrame(frame)
+   if(now-then<(portrait.parentElement?.hidden===false?14:27)||document.hidden||paused)return
    const dt=Math.min((now-then)/1000,.045);then=now
-   if(paused)return
    phase+=dt
    if(now-lastOver>1560){tx=.19*Math.sin(phase*1.5);ty=.1*Math.sin(phase*1.06)}
    vx+=((tx-x)*162-vx*21)*dt;vy+=((ty-y)*162-vy*21)*dt
@@ -245,18 +266,48 @@ const SumanLive=(()=>{
    let elapsed=now-blinkAt
    if(elapsed>270){blinkAt=now+[3620,4690,2900,5280,3180][next++%5];elapsed=-1}
    const blink=smooth(elapsed/93)*(1-smooth((elapsed-126)/139))
-   paint(blink,x,y)
-   const age=phase-response,r=Math.exp(-age*2.2)*Math.sin(age*6.3)
-   const breath=Math.sin(phase*1.55-.45)*.81+.14*Math.sin(phase*3.1)+.09*Math.sin(phase*.6)+(hit===1 ? .8 : .28)*r
-   body(phase,breath,wind,hit===3?r:0)
+   const p=sample(now)
+   paint(Math.max(blink,1-p.EyeLOpen),x,y,Math.max(blink,1-p.EyeROpen))
+   const breath=Math.sin(phase*1.55-.45)*.72+.14*Math.sin(phase*3.1)+.09*Math.sin(phase*.6)
+   p.Breath+=breath*(1-.8*Math.abs(p.Breath))
+   p.HairFront+=.25*Math.sin(phase*1.6)+wind
+   p.Skirt+=.25*Math.sin(phase*1.35-.7)+wind*.13
+   if(rig)rig.draw(p)
+   else if(soft)soft(phase,p.Breath,p.HairFront,p.Skirt)
+   const z=rig?p.AngleZ:0,a=1+Math.abs(z)*(Math.cos(.064)-1),b=z*Math.sin(.064)
+   for(const [c,l,t] of [[eyes,364,112],[blush,366,133]]){
+    c.style.transformOrigin=(449-l)/(c===eyes?128:161)*100+'% '+(251-t)/90*100+'%'
+    c.style.transform='matrix('+[a,b,-b,a,0,0].join(',')+')'
+   }
+   blush.style.opacity=p.Cheek
+   if(rig){
+    rig.canvas.dataset.mouth=p.MouthOpenY.toFixed(3)
+    rig.canvas.dataset.angle=z.toFixed(3)
+   }
+   // 全身构图或脸移出视野时，复用正在播放的这一帧，不再生成第二张脸。
+   if(portrait.parentElement?.hidden===false){
+    const r=holder.getBoundingClientRect(),px=r.left+r.width*.5,py=r.top+r.height*.096
+    portrait.hidden=px>65&&px<innerWidth-65&&py>114&&py<innerHeight-177&&r.width>612
+    if(!portrait.hidden){
+     ctx.setTransform(1,0,0,1,0,0)
+     ctx.drawImage(rig?.canvas||art,336,id===3?70:54,206,206,0,0,206,206)
+     ctx.save();ctx.translate(449-336,251-(id===3?70:54));ctx.transform(a,b,-b,a,0,0)
+     ctx.drawImage(eyes,364-449,112-251,128,90);ctx.globalAlpha=p.Cheek
+     ctx.drawImage(blush,366-449,133-251);ctx.restore()
+    }
+   }
   }
   function toggle(active){
-   paused=!active
-   if(!active){cancelAnimationFrame(raf);paint(0,0,0)}
-   for(let c of holder.querySelectorAll('.su-layer'))c.style.display=active?'':'none'
-   if(active){then=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(step)}
+   if(raf&&paused===!active)return
+   paused=!active;cancelAnimationFrame(raf)
+   for(const c of holder.querySelectorAll('.su-layer'))c.style.display=active?'':'none'
+   if(active){then=0;raf=requestAnimationFrame(frame)}
+   else portrait.hidden=true
   }
-  return {watch,act,toggle,dispose(){cancelAnimationFrame(raf);body.release?.();for(let c of holder.querySelectorAll('.su-layer'))c.remove()}}
+  return {watch,act,toggle,dispose(){
+   disposed=true;cancelAnimationFrame(raf);rig?.draw.release();soft?.release?.()
+   for(let c of holder.querySelectorAll('.su-layer'))c.remove()
+  }}
  }
  // 手优先于躯干。回眸视角的腿、鞋、发梢和裙边另绘。
  const hands=[
@@ -333,13 +384,22 @@ const SumanLive=(()=>{
   const used=new Uint8Array(7)
   const voice=root.querySelector('.su-voice'),live=root.querySelector('.su-live')
   const dialog=document.createElement('button'),spark=document.createElement('span')
-  const player=new Audio()
+  const player=new Audio(),portrait=document.createElement('canvas')
+  portrait.className='su-mini';portrait.width=portrait.height=206;portrait.hidden=true
+  const cast=document.createElement('div')
+  cast.className='su-cast';cast.setAttribute('role','group');cast.setAttribute('aria-label','切换与试听苏曼的声音')
+  cast.innerHTML='<button data-cast="soft" aria-label="试听轻声版">轻声</button><button data-cast="su" aria-label="试听原版">原版</button>'
+  let style='soft',current=null,pointed=null
+  try{if(localStorage.getItem('mahjong-su-cast')==='su')style='su'}catch{}
+  const pref=new URLSearchParams(location.search).get('voice')
+  if(pref==='original'||pref==='soft')style=pref==='original'?'su':'soft'
   dialog.className='su-reply';dialog.type='button';dialog.hidden=true
   dialog.setAttribute('aria-live','polite')
   spark.className='su-pulse';spark.hidden=true
-  root.append(dialog,spark)
-  const file=n=>src('assets/su-'+n+'.mp3')
+  root.append(dialog,spark,cast)
+  const file=n=>src('assets/'+style+'-'+n+'.mp3')
   const label=()=>{
+   for(const btn of cast.children)btn.setAttribute('aria-pressed',btn.dataset.cast===style)
    voice.innerHTML=icon(muted?'mute':'sound',16)+(muted?'静音':'语音')
    voice.setAttribute('aria-pressed',!muted)
    live.innerHTML='<i></i>'+(still||reduced()?'静态':'动态')
@@ -348,42 +408,97 @@ const SumanLive=(()=>{
   }
   function hush(){
    ++set;player.pause();clearTimeout(hold);dialog.hidden=true;spark.hidden=true
+   current=null;cast.classList.remove('speaking')
   }
   function point(e){
    let a=host.getBoundingClientRect()
    const x=(e.clientX-a.left)*W/a.width,y=(e.clientY-a.top)*H/a.height
    return {x,y,n:part(id,x,y)}
   }
+  function sample(now){
+   const p={EyeLOpen:1,EyeROpen:1,MouthOpenY:0,MouthForm:0,AngleZ:0,Skirt:0,Breath:0,HairFront:0,Cheek:0}
+   if(!current)return p
+   // 只有确认正在播放时才读嘴型。静音或播放被阻止时保留表情和动作。
+   const {track,start,silent}=current,speaking=!silent&&!player.paused&&!player.ended&&player.readyState>=2
+   const t=silent?(now-start)/1000:player.currentTime
+   if(t<0||t*1000>=track.ms||(!silent&&player.ended))return p
+   const raw=t*SuSpeech.hz,j=Math.floor(raw),k=raw-j
+   for(let a=0;a<track.p.length;a++){
+    if(!speaking&&a===0)continue
+    const v=track.p[a]
+    p[SuSpeech.keys[a]]=(v[j]+((v[j+1]??v[j])-v[j])*k)/100
+   }
+   return p
+  }
+  function fade(delay){
+   clearTimeout(hold)
+   hold=setTimeout(()=>dialog.hidden=true,delay)
+  }
+  listen(player,'playing',()=>{if(current&&!current.silent){cast.classList.add('speaking');clearTimeout(hold)}})
+  listen(player,'waiting',()=>cast.classList.remove('speaking'))
+  listen(player,'ended',()=>{cast.classList.remove('speaking');fade(940)})
   function play(n){
-   player.pause()
+   player.pause();cast.classList.remove('speaking')
    const token=++set
+   const {x,y,top}=pointed||{x:443,y:173,top:false}
+   let [place,tone,speech]=lines[n]
+   if(n%7===1&&id===3&&x>429)place='背影'
+   if(style==='soft'){
+    speech=SuSpeech.lines[n]
+    tone=['好奇','低语','邀约','轻嗔','撒娇','倦意','轻快','害羞','期待','依恋','打趣','温柔','俏皮','呢喃'][n]
+   }
+   anim?.act(n%7,x,y)
+   dialog.innerHTML='<small>'+icon('heart',13)+' 苏曼　·　'+place+'　'+tone+'</small><strong>'+speech+'</strong><span>'+icon(muted?'mute':'sound',16)+'</span>'
+   dialog.prepend(portrait)
+   const rect=host.getBoundingClientRect()
+   const edge=rect.top+rect.height*.15
+   dialog.style.setProperty('--face-edge',Math.min(innerHeight*.34,edge+12)+'px')
+   dialog.classList.toggle('at-top',top)
+   dialog.hidden=false;dialog.dataset.line=n;dialog.dataset.voice=style
+   if(!still&&!reduced()&&host.dataset.renderer==='light')note('轻量模式 · 完整口型需要 WebGL 和模型资源')
+   current={track:SuSpeech[style][n],silent:muted,start:performance.now()}
+   fade(muted?3600:9200)
    if(!muted){
     player.src=file(n);player.volume=.9
-    player.play().catch(()=>{if(token===set)note('点对白旁的喇叭重听')})
+    player.play().catch(()=>{
+     if(token!==set)return
+     current.silent=true;current.start=performance.now()
+     note('暂时无法播放，点对白旁的喇叭重试');fade(3800)
+    })
    }
-   clearTimeout(hold)
-   hold=setTimeout(()=>dialog.hidden=true,3670)
   }
   function touch(e){
    if(!guest||host.getAttribute('aria-busy')==='true')return false
    const {x,y,n}=point(e)
    if(n<0)return false
-   const key=n+7*(used[n]++%2)
-   let [place,tone,speech]=lines[key]
-   if(n===1&&id===3&&x>429)place='背影'
-   stamp=key
-   anim?.act(n,x,y)
-   dialog.innerHTML='<small>'+icon('heart',13)+' 苏曼　·　'+place+'　'+tone+'</small><strong>'+speech+'</strong><span>'+icon(muted?'mute':'sound',16)+'</span>'
-   dialog.classList.toggle('at-top',e.clientY>innerHeight*.62)
-   dialog.hidden=false;dialog.dataset.line=key
+   stamp=n+7*(used[n]++%2)
+   pointed={x,y,top:e.clientY>innerHeight*.62}
    spark.hidden=false;spark.style.left=e.clientX+'px';spark.style.top=e.clientY+'px'
    if(!reduced())spark.animate([{opacity:.98,transform:'scale(.4)'},{opacity:0,transform:'scale(1.8)'}],{duration:570})
-   play(key);return true
+   play(stamp);return true
   }
-  listen(dialog,'click',()=>{if(muted){voice.click();dialog.querySelector('span').innerHTML=icon('sound',16)}play(stamp)})
+  listen(dialog,'click',()=>{if(muted)voice.click();play(stamp)})
+  for(const btn of cast.children)listen(btn,'click',()=>{
+   if(!guest||host.getAttribute('aria-busy')==='true')return
+   if(muted)voice.click()
+   style=btn.dataset.cast
+   try{localStorage.setItem('mahjong-su-cast',style)}catch{}
+   if(pref==='original'||pref==='soft'){
+    const u=new URL(location.href)
+    u.searchParams.set('voice',style==='su'?'original':'soft')
+    try{history.replaceState(history.state,'',u)}catch{}
+   }
+   label()
+   if(stamp<0)stamp=0
+   play(stamp)
+  })
   listen(voice,'click',()=>{
    FX.act('sound');muted=FX.muted();label()
-   if(muted){player.pause();set++}
+   if(muted){
+    if(current&&!current.silent){current.silent=true;current.start=performance.now()-player.currentTime*1000}
+    player.pause();set++;cast.classList.remove('speaking')
+    if(!dialog.hidden)fade(3250)
+   }
    if(!dialog.hidden)dialog.querySelector('span').innerHTML=icon(muted?'mute':'sound',16)
   })
   listen(live,'click',()=>{
@@ -411,8 +526,9 @@ const SumanLive=(()=>{
   label()
   return {
    set(art,i){
-    hush();anim?.dispose();anim=null;id=i;guest=true
-    if(art.naturalWidth===W&&art.naturalHeight===H)anim=animate(host,art,i)
+    hush();anim?.dispose();anim=null;id=i;guest=true;stamp=-1;pointed=null
+    host.dataset.renderer='loading'
+    if(art.naturalWidth===W&&art.naturalHeight===H)anim=animate(host,art,i,sample,portrait)
     label()
    },
    touch,hush,track(e){const {x,y}=point(e);anim?.watch(x,y)},

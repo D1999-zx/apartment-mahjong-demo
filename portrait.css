@@ -182,3 +182,52 @@
  .su-reply.at-top:not([hidden]){top:55px}
  .su-reply:not([hidden]){max-width:46%;left:8%}
 }
+
+/* 双音色试听和同步特写 */
+.su-cast{position:absolute;left:clamp(13px,4vw,108px);top:calc(var(--top) + 12px);display:flex;align-items:center;gap:3px;padding:4px;background:linear-gradient(125deg,#401f34de,#1b1024cc);border:1px solid #ffe9bc4d;border-radius:24px;box-shadow:0 4px 12px #210d253b;backdrop-filter:blur(12px)}
+.su-cast button{gap:5px;height:33px;font-size:14px;letter-spacing:.5px;padding:0 14px;border-radius:22px;color:#ffe7d7}
+.su-cast button[aria-pressed=true]{color:#442236;background:linear-gradient(119deg,#ffe7a9,#ffa993);box-shadow:0 0 11px #ffa78029;font-weight:600}
+.su-cast button[aria-pressed=true]:before{content:'';width:11px;height:12px;background:linear-gradient(currentColor,currentColor) center / 2px 100% no-repeat,linear-gradient(currentColor,currentColor) left center/2px 54% no-repeat,linear-gradient(currentColor,currentColor) right center/2px 73% no-repeat}
+.su-cast.speaking button[aria-pressed=true]:before{animation:suWave .47s ease-in-out infinite alternate}
+@keyframes suWave{0%{transform:scaleY(.47)}55%{transform:scaleY(1)}100%{transform:scaleY(.76)}}
+.folio.clean .su-cast{display:none}
+.su-mini{width:68px;height:68px;border-radius:50%;border:1px solid #ffdaa5;box-shadow:0 0 0 3px #331830,0 1px 14px #1a0b23b0;position:absolute;left:8px;top:50%;transform:translateY(-50%);pointer-events:none}
+.folio .su-reply:has(.su-mini:not([hidden])){padding-left:89px;min-height:84px;justify-content:center;border-radius:45px 19px 19px 45px}
+@media(max-width:800px),(max-height:540px){
+ .su-cast{left:10px;top:calc(var(--top) + 4px);padding:3px;gap:0}
+ .su-cast button{height:29px;font-size:12px;padding-inline:10px}
+ .su-mini{width:57px;height:57px}
+ .folio .su-reply:has(.su-mini:not([hidden])){padding-left:75px;min-height:72px}
+}
+@media(max-width:360px){
+ .su-cast{left:7px}
+ .su-cast button{padding-inline:8px}
+ .folio .su-reply:has(.su-mini:not([hidden])){padding-left:67px}
+ .su-mini{width:49px;height:49px}
+}
+.folio.hd .su-reply.at-top:not([hidden]){top:max(calc(var(--top) + 56px),var(--face-edge,0px))}
+@media(max-height:530px) and (min-aspect-ratio:1/1){
+ .su-cast{top:51px;left:13px}
+ .folio.hd .su-reply:not([hidden]),.folio.hd .su-reply.at-top:not([hidden]){top:96px;margin:0;left:12px;bottom:auto;width:min(34%,310px);max-width:none}
+ .su-reply strong{font-size:13px}
+ .su-reply small{font-size:11px;letter-spacing:0}
+}
+@media(max-height:355px) and (min-aspect-ratio:1/1){
+ .folio.hd .su-reply:not([hidden]),.folio.hd .su-reply.at-top:not([hidden]){top:91px;width:235px;padding:6px 35px 6px 10px;border-radius:15px;min-height:0;gap:2px}
+ .su-mini{display:none}
+}
+@media(prefers-reduced-motion:reduce){.su-cast.speaking button[aria-pressed=true]:before{animation:none}}
+/* 宽屏把放大的表情和对白移到左侧，给全身构图留出空间。 */
+@media(min-width:1100px) and (min-height:610px) and (min-aspect-ratio:5/4){
+ .folio.hd .su-reply:not([hidden]):has(.su-mini:not([hidden])){
+  inset:auto auto 35% max(4vw,calc(25% - 182px));margin:0;width:min(26vw,340px);
+  border-radius:21px;min-height:102px;gap:8px;padding:20px 42px 18px 20px;
+  background:linear-gradient(118deg,#371b30c7,#30172ba8);border-color:#ffdfaa66
+ }
+ .su-mini:not([hidden]){
+  width:min(24vh,clamp(138px,12.4vw,200px));height:auto;aspect-ratio:1;
+  top:-24px;left:50%;transform:translate(-50%,-100%);
+  box-shadow:0 0 0 4px #301126ad,0 0 0 5px #ffdda854,0 10px 28px #160e21a6
+ }
+ .su-reply:has(.su-mini:not([hidden])) strong{font-size:16px}
+}

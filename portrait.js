@@ -21,7 +21,7 @@ const Portrait=(()=>{
  function show(id,requested,opening){
   const c=CAST[id],u=S.users[id],hd=id===0,options=hd?looks:['日常','滑肩','约会']
   const allowed=i=>hd||(i===0||u.open&&i<=suit(u.v))
-  const asset=i=>hd?src('assets/focus'+i+'.webp'):bodyArt(id,i*40)
+  const asset=i=>hd?src(i===2?'assets/red-pose.webp':'assets/focus'+i+'.webp'):bodyArt(id,i*40)
   let index=options[requested]&&allowed(requested)?requested:0
   const controller=new AbortController(),listen=(el,kind,f,opts={})=>el.addEventListener(kind,f,{...opts,signal:controller.signal})
   let raster=1,cam={z:1,x:0,y:0},W,H,w,h,focus=opening,frame=0,wait=0,playing=false,tapTimer=0,lastTap=null,loadToken=0,locked=false
@@ -52,7 +52,7 @@ const Portrait=(()=>{
    clearTimeout(notice);status.textContent=msg
    if(msg)notice=setTimeout(()=>status.textContent='',2050)
   }
-  const su=hd?SumanLive.session({host:canvas,area,root,listen,src,reduced,note:message}):null
+  const su=hd?SumanLive.session({host:canvas,area,root,listen,src,reduced,note:message,stopCamera:stop}):null
   const hint=root.querySelector('.su-help')
   function sync(){
    if(hint)hint.textContent=matchMedia('(pointer:fine)').matches&&innerWidth>800?'点击人物互动 · 移动鼠标引导视线':focus===1?'轻触脸颊 · 长按引导视线':'轻触人物互动 · 双指缩放'
@@ -244,10 +244,11 @@ const Portrait=(()=>{
     lastTap=null
     if(cam.z>1.08)setShot(0);else zoom(2.55,here.x,here.y,true)
    }else{
+    const hit=su?.point(e)
     lastTap={...here,time:now}
     tapTimer=setTimeout(()=>{
      lastTap=null
-     if(!su?.touch(e))clearScreen()
+     if(!su?.touch(e,hit))clearScreen()
     },hd?267:330)
    }
   }

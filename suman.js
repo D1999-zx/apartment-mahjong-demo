@@ -115,7 +115,7 @@ const SumanLive=(()=>{
   SuPuppet.open(holder,art,id,()=>!disposed,fallback).then(r=>{
    if(!r||disposed)return
    holder.dataset.renderer='model'
-   rig=r;rig.canvas.style.display=paused?'none':''
+   rig=r;rig.canvas.style.display=paused?'none':'';onLight()
   }).catch(e=>{console.warn('苏曼模型加载失败，使用轻量动效',e);fallback()})
   let raf,then=0,born=performance.now(),blinkAt=born+1460,next=0,phase=0,paused=false
   let x=0,y=0,vx=0,vy=0,tx=0,ty=0,lastOver=0
@@ -158,6 +158,12 @@ const SumanLive=(()=>{
    p.HairFront+=.22*Math.sin(cycle-.91)+.09*Math.sin(phase*1.91)
    p.Skirt+=.12*Math.sin(cycle-1.13)
    settle(p,dt)
+   if(id===2&&rig){
+    const span=holder.getBoundingClientRect().width
+    const sharp=span>720&&span*(window.devicePixelRatio||1)>1090
+    const w=sharp?1330:887
+    if(w!==rig.canvas.width){rig.canvas.width=w;rig.canvas.height=w*2}
+   }
    const [a,b,c,d,ox,oy]=rig?rig.draw(p):[1,0,0,1,0,0]
    for(const [layer,l,t,w] of [[eyes,364,112,128],[blush,366,133,161]]){
     layer.style.transformOrigin=(449-l)/w*100+'% '+(160-t)/90*100+'%'
@@ -174,10 +180,11 @@ const SumanLive=(()=>{
     portrait.hidden=px>65&&px<innerWidth-65&&py>114&&py<innerHeight-177&&r.width>612
     if(!portrait.hidden){
      ctx.setTransform(1,0,0,1,0,0)
-     ctx.drawImage(rig?.canvas||art,336,id===3?70:54,206,206,0,0,206,206)
+     const k=(rig?.canvas.width||887)/887
+     ctx.drawImage(rig?.canvas||art,336*k,(id===3?70:54)*k,206*k,206*k,0,0,206,206)
      ctx.save();ctx.translate(449-336+ox,160-(id===3?70:54)+oy);ctx.transform(a,b,c,d,0,0)
      ctx.drawImage(eyes,364-449,112-160,128,90);ctx.globalAlpha=p.Cheek
-     ctx.drawImage(blush,366-449,133-251);ctx.restore()
+     ctx.drawImage(blush,366-449,133-160);ctx.restore()
     }
    }
   }
@@ -188,7 +195,9 @@ const SumanLive=(()=>{
    if(active){then=0;raf=requestAnimationFrame(frame)}
    else portrait.hidden=true
   }
-  return {watch,act,toggle,dispose(){
+  return {watch,act,toggle,pick(x,y){
+   return paused?null:rig?.draw.pick?.(x,y)
+  },dispose(){
    disposed=true;cancelAnimationFrame(raf);rig?.draw.release()
    for(let c of holder.querySelectorAll('.su-layer'))c.remove()
   }}
@@ -263,7 +272,7 @@ const SumanLive=(()=>{
   ["腿","邀约","陪我去江边走走，好不好？"],
   ["脚","得意","这双鞋，可是我特意挑的。"],
   ["发梢","呢喃","帮我把头发别到耳后吧。"]]
- function session({host,root,area,listen,src,reduced,note}){
+ function session({host,root,area,listen,src,reduced,note,stopCamera}){
   let id=0,anim=null,muted=FX.muted(),hold,set=0,still=false,guest=false,stamp=-1
   const used=new Uint8Array(7)
   const voice=root.querySelector('.su-voice'),live=root.querySelector('.su-live')
@@ -281,6 +290,35 @@ const SumanLive=(()=>{
   dialog.setAttribute('aria-live','polite')
   spark.className='su-pulse';spark.hidden=true
   root.append(dialog,spark,cast)
+  const reel=document.createElement('button'),hint=root.querySelector('.su-help')
+  reel.className='su-reel';reel.type='button';reel.hidden=true
+  reel.title='连续欣赏苏曼的七个互动动作，轻触人物可随时接手'
+  hint.after(reel)
+  const gestures=[2,6,3,4,5,0,1],marks=[[426,182],[468,396],[287,823],[454,707],[473,1096],[459,1628],[303,376]]
+  let index=-1,timer=0
+  function indicate(){
+   reel.setAttribute('aria-pressed',index>=0)
+   reel.innerHTML=index<0?icon('play',13)+'动作连播':icon('pause',13)+'停止　'+(index+1)+'/7'
+  }
+  function endReel(){
+   clearTimeout(timer);index=-1;indicate()
+  }
+  function advance(){
+   if(++index===gestures.length){endReel();return}
+   stamp=gestures[index]
+   const [x,y]=marks[stamp]
+   pointed={x,y,top:stamp===4||stamp===5};indicate();play(stamp)
+  }
+  function later(ms){
+   clearTimeout(timer)
+   if(index>=0)timer=setTimeout(advance,ms)
+  }
+  listen(reel,'click',()=>{
+   if(host.getAttribute('aria-busy')==='true')return
+   if(index>=0){hush();return}
+   stopCamera();hush();advance()
+  })
+  indicate()
   const file=n=>src('assets/'+style+'-'+n+'.mp3')
   const label=()=>{
    for(const btn of cast.children)btn.setAttribute('aria-pressed',btn.dataset.cast===style)
@@ -290,16 +328,21 @@ const SumanLive=(()=>{
    live.innerHTML='<i></i>'+(still||reduced()?'静态':light?'轻量':'动态')
    live.title=light?'轻量模式保留眨眼和视线，点造型可重新加载模型':'切换苏曼动态与静态'
    live.setAttribute('aria-pressed',!still&&!reduced())
-   anim?.toggle(!still&&!reduced())
+   const enabled=!still&&!reduced()
+   reel.hidden=!(id===2&&enabled&&host.dataset.renderer==='model')
+   if(reel.hidden&&index>=0)hush()
+   hint.hidden=!reel.hidden
+   anim?.toggle(enabled)
   }
   function hush(){
-   ++set;player.pause();clearTimeout(hold);dialog.hidden=true;spark.hidden=true
+   endReel();++set;player.pause();clearTimeout(hold);dialog.hidden=true;spark.hidden=true
    current=null;cast.classList.remove('speaking')
   }
   function point(e){
    let a=host.getBoundingClientRect()
    const x=(e.clientX-a.left)*W/a.width,y=(e.clientY-a.top)*H/a.height
-   return {x,y,n:part(id,x,y)}
+   const exact=anim?.pick(x,y)
+   return {x,y,n:exact??part(id,x,y)}
   }
   function sample(now){
    const p={EyeLOpen:1,EyeROpen:1,MouthOpenY:0,MouthForm:0,AngleZ:0,Skirt:0,Breath:0,HairFront:0,Cheek:0}
@@ -322,7 +365,7 @@ const SumanLive=(()=>{
   }
   listen(player,'playing',()=>{if(current&&!current.silent){cast.classList.add('speaking');clearTimeout(hold)}})
   listen(player,'waiting',()=>cast.classList.remove('speaking'))
-  listen(player,'ended',()=>{cast.classList.remove('speaking');fade(940)})
+  listen(player,'ended',()=>{cast.classList.remove('speaking');fade(940);later(490)})
   function play(n){
    player.pause();cast.classList.remove('speaking')
    const token=++set
@@ -343,26 +386,27 @@ const SumanLive=(()=>{
    dialog.hidden=false;dialog.dataset.line=n;dialog.dataset.voice=style
    current={track:SuSpeech[style][n],silent:muted,start:performance.now()}
    fade(muted?3600:9200)
+   later(muted?current.track.ms+490:current.track.ms+6200)
    if(!muted){
     player.src=file(n);player.volume=.9
     player.play().catch(()=>{
      if(token!==set)return
-     current.silent=true;current.start=performance.now()
+     current.silent=true;current.start=performance.now();later(current.track.ms+490)
      dialog.querySelector('small').textContent='语音未播放 · 点右侧重试';fade(3800)
     })
    }
   }
-  function touch(e){
+  function touch(e,hit=point(e)){
    if(!guest||host.getAttribute('aria-busy')==='true')return false
-   const {x,y,n}=point(e)
+   const {x,y,n}=hit
    if(n<0)return false
-   stamp=n+7*(used[n]++%2)
-   pointed={x,y,top:e.clientY>innerHeight*.62}
+   endReel();stamp=n+7*(used[n]++%2)
+   pointed={x,y,top:e.clientY>innerHeight*.62||(id===2&&n===5&&e.clientY>innerHeight*.43)}
    spark.hidden=false;spark.style.left=e.clientX+'px';spark.style.top=e.clientY+'px'
    if(!reduced())spark.animate([{opacity:.98,transform:'scale(.4)'},{opacity:0,transform:'scale(1.8)'}],{duration:570})
    play(stamp);return true
   }
-  listen(dialog,'click',()=>{if(muted)voice.click();play(stamp)})
+  listen(dialog,'click',()=>{endReel();if(muted)voice.click();play(stamp)})
   for(const btn of cast.children)listen(btn,'click',()=>{
    if(!guest||host.getAttribute('aria-busy')==='true')return
    if(muted)voice.click()
@@ -381,6 +425,7 @@ const SumanLive=(()=>{
    FX.act('sound');muted=FX.muted();label()
    if(muted){
     if(current&&!current.silent){current.silent=true;current.start=performance.now()-player.currentTime*1000}
+    if(current)later(Math.max(0,current.track.ms-(performance.now()-current.start))+490)
     player.pause();set++;cast.classList.remove('speaking')
     if(!dialog.hidden)fade(3250)
    }
@@ -420,7 +465,7 @@ const SumanLive=(()=>{
     if(art.naturalWidth===W&&art.naturalHeight===H)anim=animate(host,art,i,sample,portrait,label)
     label()
    },
-   touch,hush,track(e){const {x,y}=point(e);anim?.watch(x,y)},
+   point,touch,hush,track(e){const {x,y}=point(e);anim?.watch(x,y)},
    dispose(){hush();anim?.dispose();player.removeAttribute('src');player.load()}
   }
  }

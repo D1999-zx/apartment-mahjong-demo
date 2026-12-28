@@ -146,8 +146,8 @@ const SuPuppet=(()=>{
    return -1
   }
  }
- function stage(canvas,art,model,id){
-  const gl=canvas.getContext('webgl',{alpha:false,premultipliedAlpha:false,antialias:false,powerPreference:'low-power'})
+ function stage(canvas,art,model,id,cutout){
+  const gl=canvas.getContext('webgl',{alpha:!!cutout,premultipliedAlpha:!!cutout,antialias:false,powerPreference:'low-power'})
   if(!gl)throw Error('no WebGL')
   let program=gl.createProgram()
   function shader(kind,s){
@@ -202,7 +202,9 @@ const SuPuppet=(()=>{
   const draw=P=>{
    const grid=model.neck(P)
    gl.viewport(0,0,canvas.width,canvas.height)
+   if(cutout)gl.clear(gl.COLOR_BUFFER_BIT)
    for(const m of model.meshes){
+    if(cutout&&m.label==='ArtRoom')continue
     gl.bindTexture(gl.TEXTURE_2D,textures[m.page])
     gl.bindBuffer(gl.ARRAY_BUFFER,m.coords)
     gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0)
@@ -215,7 +217,7 @@ const SuPuppet=(()=>{
    }
    return model.faceFrame(grid)
   }
-  draw.pick=picker(model.meshes,art,id)
+  if(!cutout)draw.pick=picker(model.meshes,art,id)
   draw.release=()=>{
    for(const m of model.meshes)for(const key of ['coords','vertex','indices'])gl.deleteBuffer(m[key])
    for(const tex of textures)gl.deleteTexture(tex)
@@ -234,7 +236,7 @@ const SuPuppet=(()=>{
   const canvas=document.createElement('canvas');canvas.width=887;canvas.height=1774
   canvas.className='su-layer su-body';canvas.style.cssText='inset:0;width:100%;height:100%'
   canvas.dataset.rig='suman-'+id
-  const draw=stage(canvas,art||im,read(buf),id)
+  const draw=stage(canvas,art||im,read(buf),id,holder.classList.contains("seat-rig"))
   canvas.dataset.layers=SuPose.names[id]
   draw({MouthOpenY:0})
   canvas.addEventListener('webglcontextlost',()=>{if(valid()){canvas.remove();onLost()}})

@@ -6,16 +6,18 @@ const MJ = (() => {
  function counts(a){let c=Array(27).fill(0);for(let t of a)c[t]++;return c}
  function remove(a,t){let i=a.indexOf(t);if(i<0)throw Error('牌不存在 '+name(t));a.splice(i,1)}
  function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
- function create(teaching=false){
+ function create(teaching=false,four=false){
   let wall=shuffle(range(108).map(i=>i%27)),seats=range(4).map(()=>({h:[],m:[],r:[]}))
   if(teaching){
-   let example=[0,1,2,2,2,3,4,5,14,15,16,26,7]
+   // 四选试打：吃一二三、碰三万、杠三万或用三万胡，仍由下方同一套规则判定。
+   let example=four?[0,1,2,2,2,5,6,7,9,10,11,19,19]:[0,1,2,2,2,3,4,5,14,15,16,26,7]
    for(let t of example)remove(wall,t)
    seats[0].h=sort(example);remove(wall,2);seats[3].r.push(2)
   }
   for(const s of seats)if(!s.h.length)s.h=sort(wall.splice(0,13))
   let g={wall,seats,turn:0,last:null,phase:'draw',opts:[],queued:null,history:[],teaching}
   if(teaching)reaction(g,3,2)
+  if(teaching&&four&&g.opts.length!==4)return create(teaching,four)
   return g
  }
  function sets(c,triples){

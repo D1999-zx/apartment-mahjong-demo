@@ -27,6 +27,7 @@ const FX = (()=>{
  const controls=()=>tool('sound',speaker())+tool('motion',motion())
  function preferences(){
   document.documentElement.classList.toggle('fx-reduced',quiet())
+  if(document.querySelector('.seat-rig'))SuTable.update()
   for(let b of document.querySelectorAll('.fx-sound')){b.innerHTML=speaker();b.setAttribute('aria-pressed',!prefs.mute)}
   for(let b of document.querySelectorAll('.fx-motion')){b.innerHTML=motion();b.setAttribute('aria-pressed',!quiet())}
  }
@@ -72,13 +73,19 @@ const FX = (()=>{
   stop()
   const reduced=quiet(),fast=!preview&&S.fast
   let span=fast?640:ai?830:n===3?2350:preview?2700:n===2?2080:1620
+  const seated=host.classList.contains('live-seat')
+  if(seated&&ai&&actor==='苏曼'&&!reduced&&!fast)SuTable.fire(n,true)
+  if(seated&&!fast&&!ai&&!reduced){
+   const idx=n===3?(!winner?7:actor==='苏曼'?6:3):kind==='暗杠'?4:kind==='补杠'?5:n
+   span=SuTable.fire(idx)||span
+  }
   if(!prefs.mute&&!fast&&!ai){
-   clip=audioFiles[code];clip.volume=.67
+   clip=audioFiles[code];clip.volume=seated?.35:.67
    clip.play().catch(()=>{})
   }
   const result=n===3
   const amount=ai?'':limit?'好感已满':points?'好感 +'+points:''
-  const owner=result?(winner?'我方':'对手')+' · '+actor+(team?'胡牌':'自摸'):ai?actor+' · '+label:label
+  const owner=result?actor+(team?'胡牌':'自摸'):ai?actor+' · '+label:label
   const desc=result?(winner?'组队胜利':'对手获胜'):amount
   const addition=draw==null?'':'<span class="extra">补</span>'+tile(draw,'supply')
   const sparks=Array.from({length:16},(_,i)=>'<i style="--angle:'+i*22.5+'deg;--dist:'+(52+i%4*11)+'%;--wait:'+i%3*62+'ms"></i>').join('')
@@ -87,9 +94,9 @@ const FX = (()=>{
    '<div class="caption"><div class="fx-title">'+owner+(desc?' <strong>'+desc+'</strong>':'')+'</div>'+
    (result?'':'<div class="fx-tiles">'+tiles.map((t,j)=>tile(t,'f'+j)).join('')+addition+'</div>')+'</div></div>'
   host.insertAdjacentHTML('beforeend',content)
-  if(!ai&&!fast)host.insertAdjacentHTML('beforeend',btn('fx:cancel',icon('skip',14)+'跳过演出','skipfx'))
+  if(!ai&&!fast)host.insertAdjacentHTML('beforeend',btn('fx:cancel',icon('skip',14)+(seated?'跳过':'跳过演出'),'skipfx','跳过演出'))
   if(!reduced&&!fast&&!ai){
-   if(from!==to&&!result){
+   if(from!==to&&!result&&!seated){
     const figure=host.querySelector('.figure')||host.querySelector('.model')
     if(figure){
      figure.classList.add('change-look')
@@ -98,7 +105,7 @@ const FX = (()=>{
    }
    if(n===2||n===0)host.classList.add('glance')
   }
-  expires=setTimeout(stop,span)
+  expires=setTimeout(()=>{stop();if(seated&&!ai)SuTable.cancel();if(seated&&result)SuTable.tally()},span)
  }
  function played(o,before){
   let m=game().m,b=m.seats[0].m.findLast(b=>b.kind===o.kind&&b.tiles.includes(o.t))
@@ -201,7 +208,7 @@ const FX = (()=>{
   if(a==='leave'){go(returnTo);return}
   if(a==='try'){
    const u=new URL(location.href)
-   u.searchParams.set('demo','suman');u.hash='table'
+   u.searchParams.set('demo','suman');u.searchParams.delete('look');u.hash='table'
    if(location.search===u.search){S=trial();go('table')}else location.href=u.href
    return
   }

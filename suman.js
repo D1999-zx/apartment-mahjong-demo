@@ -103,7 +103,7 @@ const SumanLive=(()=>{
   const paint=face(holder,art,id),eyes=holder.querySelector('.su-eyes')
   const blush=layer(holder,'su-cheeks',366,133,161,90)
   const pink=blush.getContext('2d');pink.translate(-366,-133);flush(pink,id);blush.style.opacity=0
-  const ctx=portrait.getContext('2d')
+  const ctx=portrait.getContext('2d'),seated=holder.classList.contains('seat-rig')
   let rig=null,disposed=false
   function fallback(){
    if(disposed)return
@@ -150,7 +150,8 @@ const SumanLive=(()=>{
    if(elapsed>270){blinkAt=now+[3620,4690,2900,5280,3180][next++%5];elapsed=-1}
    const blink=smooth(elapsed/93)*(1-smooth((elapsed-126)/139))
    const p=sample(now)
-   paint(Math.max(blink,1-p.EyeLOpen),x,y,Math.max(blink,1-p.EyeROpen))
+   const lid=p.cue?0:blink
+   paint(Math.max(lid,1-p.EyeLOpen),p.gazeX??x,p.gazeY??y,Math.max(lid,1-p.EyeROpen))
    // 吸气稍短，呼气稍长。微风仅带动发梢与衣料，触摸不再施加冲量。
    const cycle=phase*1.38+.12*Math.sin(phase*.57)
    const breath=.65*Math.sin(cycle-.32)+.09*Math.sin(cycle*2)
@@ -177,7 +178,7 @@ const SumanLive=(()=>{
    // 全身构图或脸移出视野时，复用正在播放的这一帧，不再生成第二张脸。
    if(portrait.parentElement?.hidden===false){
     const r=holder.getBoundingClientRect(),px=r.left+r.width*.5,py=r.top+r.height*.096
-    portrait.hidden=px>65&&px<innerWidth-65&&py>114&&py<innerHeight-177&&r.width>612
+    portrait.hidden=!seated&&px>65&&px<innerWidth-65&&py>114&&py<innerHeight-177&&r.width>612
     if(!portrait.hidden){
      ctx.setTransform(1,0,0,1,0,0)
      const k=(rig?.canvas.width||887)/887
@@ -469,5 +470,5 @@ const SumanLive=(()=>{
    dispose(){hush();anim?.dispose();player.removeAttribute('src');player.load()}
   }
  }
- return {session}
+ return {session,animate}
 })()

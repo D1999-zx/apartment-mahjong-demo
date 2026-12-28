@@ -29,7 +29,14 @@ const avatar=(i,cls='')=>`<img class="avatar ${cls}" alt="${CAST[i].name}" src="
 const pad=i=>String(i).padStart(2,'0')
 const blank=()=>({id:0,users:CAST.map((_,i)=>({open:i<2,v:1,films:[],wins:0,games:0})),game:null,lesson:true,fast:false,wallet:{balance:0,records:[]}})
 const trying=new URLSearchParams(location.search).get('demo')==='suman'
-function trial(){let data=blank();data.users[0].v=35;return data}
+const preset=new URLSearchParams(location.search).get('look')
+const fourTrial=trying&&/^[0-3]$/.test(preset)
+function trial(){
+ let data=blank()
+ data.users[0].v=fourTrial?[10,46,82,100][Number(preset)]:35
+ if(data.users[0].v===100){data.users[0].films=[0];data.users[2].open=true}
+ return data
+}
 let preview=new URLSearchParams(location.search).get('demo')==='album'
 let key='mahjong-dates-v3'+(preview?'-sample':''), S, storeOK=true, timer=null, toastTimer, yScroll=0, view='', selected=-1, talkIndex=0, mode='', pending=0
 try{S=trying?trial():JSON.parse(localStorage.getItem(key))}catch{}
@@ -44,7 +51,7 @@ const who=()=>CAST[S.id],user=()=>S.users[S.id],game=()=>S.game
 const names=()=>['你','陆骁',who().name,'周屿']
 function toast(msg){let n=$('#notice');clearTimeout(toastTimer);n.textContent=msg;n.classList.add('on');toastTimer=setTimeout(()=>n.classList.remove('on'),2400)}
 function modal(title,html,cls=''){
- FX.stop();clearTimeout(timer);mode=cls
+ FX.stop();SuTable.cancel();clearTimeout(timer);mode=cls
  dlg.className=cls;dlg.innerHTML=`<section class="panel"><div class="modalhead"><h2>${title}</h2>${btn('dismiss',icon('close',23),'circle','关闭')}</div>${html}</section>`
  if(!dlg.open)dlg.showModal()
  dlg.scrollTop=0
@@ -58,7 +65,7 @@ function go(to,replace=false){
  render()
 }
 function render(){
- Portrait.dispose();FX.stop();clearTimeout(timer)
+ Portrait.dispose();SuTable.dispose();FX.stop();clearTimeout(timer)
  let route=location.hash.slice(1)
  if(Portrait.readRoute(route))return
  if(route==='showcase'){view='showcase';FX.studio();return}
@@ -241,7 +248,7 @@ function gain(label,amount){
  let g=game(),msg=earn(amount,g)
  g.scores.push([label,amount]);if(msg&&!g.done)g.feedback=msg
 }
-function start(target=-1,lesson=false,force=false){
+function start(target=-1,lesson=false,force=false,pin=fourTrial?Number(preset):null){
  if(!user().open)return buy()
  if(target>=0&&(user().v<100||user().films.includes(target)))return go('album')
  let g=game()
@@ -249,14 +256,17 @@ function start(target=-1,lesson=false,force=false){
   if(g.id===S.id&&g.target===target)return go('table')
   return modal('已有进行中的牌局',`<p>和${CAST[g.id].name}的牌局还未结束。换桌将放弃原局，已获得的好感保留。</p><div class="stack">${btn('replace:'+target,'换桌开局','primary')}${btn('resume','继续原局','secondary')}</div>`)
  }
- let m=MJ.create(lesson)
+ let m=MJ.create(lesson,fourTrial&&S.id===0)
  selected=-1
  S.game={id:S.id,target,m,begin:user().v,scores:[],...chatAt(S.id,user().v),done:false,film:-1,newId:-1}
+ if(S.id===0&&pin!=null)S.game.drape=pin
  S.lesson=false;save();go('table')
 }
 function finish(r,sim=false){
  let g=game();if(g.done)return
+ clearTimeout(timer)
  let win=r.p===0||r.p===2,u=user()
+ if(S.id===0)g.finalDrape=SuTable.look()
  $('#notice').classList.remove('on');g.done=true;g.sim=sim;g.result=r;u.games++
  if(win)u.wins++
  if(g.begin!==100){
@@ -264,7 +274,8 @@ function finish(r,sim=false){
   if(win)for(let [k,v] of r.bonus)gain(k,v)
  }
  if(win&&g.target>0&&!u.films.includes(g.target)){u.films.push(g.target);g.film=g.target}
- save();table();FX.won(r)
+ save();if(S.id===0&&SuTable.finish(r))return
+ table();FX.won(r)
 }
 function fake(what){
  close()
@@ -277,6 +288,7 @@ function schedule(){
  let g=game()
  if(view!=='table'||!g||g.done||dlg.open||MJ.ready(g.m))return
  timer=setTimeout(()=>{
+  if(g!==game()||g.done||view!=='table'||dlg.open)return
   let m=g.m,previous=m.recent;MJ.advance(m)
   if(m.phase==='end')finish(m.result)
   else{save();table();FX.rival(m,previous)}
@@ -356,10 +368,10 @@ const sets=s=>s.m.map(b=>'<div class="meld">'+b.tiles.map(t=>tile(t,'tiny')).joi
 function board(){
  const {m,target}=game(),mine=m.seats[0],able=!m.turn&&m.phase==='discard',react=m.phase==='react',opts=m.opts
  let ops=Array.from(new Set(opts.map(x=>x.kind))).reverse().map(k=>btn('act:'+k,k+(values[k]&&user().v<100?'<small>+'+values[k]+'</small>':''),'op '+(k==='胡'?'hu':''))).join('')
- let hint=react?names()[m.last.from]+' 打出 '+MJ.name(m.last.t):able?(selected<0?'轮到你出牌':'打出 '+MJ.name(mine.h[selected])):names()[m.turn]+(m.phase==='discard'?' 正在选牌':' 摸牌中…')
+ let hint=react?names()[m.last.from]+(opts.length===4&&fourTrial?' · ':' 打出 ')+MJ.name(m.last.t):able?(selected<0?'轮到你出牌':'打出 '+MJ.name(mine.h[selected])):names()[m.turn]+(m.phase==='discard'?' 正在选牌':' 摸牌中…')
  if(able&&selected>=0){let h=mine.h.slice();h.splice(selected,1);let w=MJ.wait(h,mine.m);if(w.length)hint='听 '+w.map(MJ.name).join('、')}
  let seats=[3,2,1].map(p=>`<div class="seat ${p===2?'partner':''} ${p===m.turn?'turn':''}"><b>${p===2?'搭档':'对手'} · ${names()[p]}</b><div>${river(m.seats[p].r,5)||'<small>暂无弃牌</small>'}</div></div>`).join('')
- return `<div class="felt"><div class="tableinfo"><span>${target>0?'挑战 · '+who().films[target][0]:trying?'苏曼试打局':m.teaching?'初遇局 · 2V2':'双人组队 · 2V2'}</span><span>余牌 <b>${m.wall.length}</b></span>${btn('river','全部牌河 '+icon('next',14),'plain')}</div>
+ return `<div class="felt"><div class="tableinfo"><span>${target>0?'挑战 · '+who().films[target][0]:fourTrial&&S.id===0?btn('redeal','↻ 重发试打牌','redeal'):trying?'苏曼试打局':m.teaching?'初遇局 · 2V2':'双人组队 · 2V2'}</span><span>余牌 <b>${m.wall.length}</b></span>${btn('river','全部牌河 '+icon('next',14),'plain')}</div>
  <div class="seats">${seats}</div>
  <div class="played">${sets(mine)||'<span>我的弃牌</span>'}<div>${river(mine.r,5)}</div></div>
  <div class="move"><strong>${hint}</strong><div>${ops}${react?btn('pass','过','quiet'):able?btn('hint','提示','quiet')+btn('discard','出牌','op send'+(selected===-1?' dim':'')):''}</div></div>
@@ -372,13 +384,14 @@ function table(){
  const c=who(),u=user(),g=game(),s=stage(u.v),v=u.v
  root.className='table'
  let next=s<5?LEVELS[s+1]+' 点解锁 '+GIFTS[s+1]+' · 差 '+(LEVELS[s+1]-v)+' 点':g.target>0?'本局胜利解锁《'+c.films[g.target][0]+'》':'倾心已达成 · 约会影集 '+u.films.length+' / 4'
- if(g.done){result();return}
+ if(g.done){SuTable.dispose();result();return}
  root.innerHTML=`<header>${back()}<div class="love"><div>${icon('heart',19)}<b>${c.name}</b> <span>好感度 <strong>${v}</strong> / 100</span><i>${STAGES[s]}</i></div>${bar(v)}${btn('moments',next+icon('next',14),'ahead')}</div>${skip('跳过')}</header>
- <div class="stage${closer?' nearer':''}"><div class="figure">${S.id===0?FX.body(v,g.face):`<img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">`}
+ <div class="stage${closer?' nearer':''}${S.id===0?' live-seat':''}"><div class="figure">${S.id===0?'':`<img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">`}
  ${[2,4,3,5,v<20?0:1].map((k,j)=>btn('touch:'+k,'','zone z'+j,touchNames[k])).join('')}</div>
- <button class="bubble${S.id===0?' with-face':''}" data-go="chat">${S.id===0?FX.portrait(g.face):''}<b>${g.tone} ${icon('chat',13)}</b><p>${g.speech}</p>${g.feedback?'<small>'+g.feedback+'</small>':''}</button>
+ ${S.id===0?SuTable.render(g):'<button class="bubble" data-go="chat"><b>'+g.tone+' '+icon('chat',13)+'</b><p>'+g.speech+'</p>'+(g.feedback?'<small>'+g.feedback+'</small>':'')+'</button>'}
  <div class="interact">${btn('photo',icon('expand',16)+'大图','glass bigview',(c.id===0?'动态互动 · ':'')+'全屏查看'+c.name)}${btn('waist',icon('lens',17)+(closer?'全身':'半身'),'glass')}${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
  </div>${board()}`
+ if(S.id===0)SuTable.mount()
  FX.preferences();schedule()
 }
 function result(){
@@ -387,7 +400,7 @@ function result(){
  let line=(g.sim?'演示结算 · ':'')+(r.p===-1?'牌墙已空':names()[r.p]+(r.from===r.p||r.bonus.some(b=>b[0]==='自摸')?'自摸':'胡牌'))+(r.p===2?'':'　·　搭档 '+who().name)
  let unlocked=f>=0?btn('film:'+f,`<img alt="" src="${pic(S.id,f)}"><span>新影片已收藏<b>${who().films[f][0]}</b></span>${icon('play',25)}`,'prize'):''
  root.innerHTML=`<div class="end"><section class="panel"><div class="modalhead">${back()}<b>${g.target>0?'约会挑战':'牌局结算'}</b>${btn('home','跳过 '+icon('skip',14),'plain')}</div>
- ${r.p>=0?'<div class="victory-box">'+(S.id===0?FX.portrait(w?1:4):avatar(S.id)):S.id===0?FX.portrait(5,'draw-face'):''}
+ ${r.p>=0?'<div class="victory-box">'+(S.id===0?SuTable.iconFor(g.finalDrape??SuTable.look()):avatar(S.id)):S.id===0?FX.portrait(5,'draw-face'):''}
   <div class="outcome ${w?'won':''}"><h2>${title}</h2><span>${line}</span></div>${r.p>=0?'</div>':''}
  ${r.h?`<div class="reveal">${[...r.h,...g.m.seats[r.p].m.flatMap(b=>b.tiles)].map(t=>tile(t,'tiny')).join('')}</div>`:''}
  <div class="points">${icon('heart')} 好感度　${g.begin} → ${u.v}<b>${g.begin===100?'已满':'+'+(u.v-g.begin)}</b></div>
@@ -397,6 +410,7 @@ function result(){
  ${unlocked}
  ${g.newId>=0?btn('meet:'+g.newId,avatar(g.newId)+'新搭档 · '+CAST[g.newId].name+' 已解锁'+icon('next'),'met'):''}
  <div class="row">${btn(u.v===100&&u.films.length<4&&!(g.target>0&&!w)?'home':'album',u.v===100&&u.films.length<4&&!(g.target>0&&!w)?'返回大厅':'约会影集','secondary')}${btn(g.target>0&&!w?'challenge:'+g.target:u.v===100&&u.films.length<4?'album':'normal',g.target>0&&!w?'重新挑战':u.v===100&&u.films.length<4?'选择下一段':'再来一局','primary')}</div>
+ ${fourTrial&&S.id===0?btn('redeal','↻ 重发吃碰杠胡试打牌','secondary wide'):''}
  ${u.v<100?btn('max','跳过积累 · 好感直达 100','plain wide'):u.films.length<4?btn('normal','再来一局 · 自由对局','plain wide'):''}</section></div>`
 }
 function skips(){
@@ -404,6 +418,7 @@ function skips(){
  modal('演示跳过',`<p>${who().name} · ${user().open?'好感 '+user().v+' / 100':'待解锁'}${preview?' · 独立体验存档':''}</p>
  <div class="stack">
   ${btn('fx:visit',icon('sparkle')+'苏曼 · 表情与牌桌演出','secondary')}
+  ${!fourTrial?btn('tryFour','苏曼 · 吃碰杠胡四选试打','secondary'):btn('redeal','重发吃碰杠胡试打牌','secondary')}
   ${trying?btn('fx:try','重试明杠 · 回到 35 好感','secondary')+btn('endTrial','退出试打 · 返回原存档','secondary'):''}
   ${FX.settings()}
   ${active&&user().v<100?btn('plus','好感 +1 · 预览逐点对白','secondary'):''}
@@ -446,12 +461,21 @@ function rivers(){
 }
 function act(a){
  let [cmd,val]=a.split(':'),n=Number(val)
+ if($('.curtain')){
+  if(cmd==='tally'||a==='fx:cancel')SuTable.tally()
+  return
+ }
+ if(!['tile','hint','discard','pass'].includes(cmd))SuTable.cancel()
  FX.stop()
  switch(cmd){
+ case 'wardrobe':SuTable.wardrobe();break
+ case 'dress':SuTable.change(n);break
+ case 'tryFour':SuTable.tryFour();break
+ case 'redeal':SuTable.redeal();break
  case 'fx':FX.act(val);break
- case 'photo':Portrait.open();break
+ case 'photo':if(view==='table'&&S.id===0)Portrait.open(0,SuTable.look());else Portrait.open();break
  case 'waist':closer=!closer;try{localStorage.setItem('mahjong-camera',closer?'near':'far')}catch{}table();break
- case 'endTrial':{const u=new URL(location.href);u.searchParams.delete('demo');u.hash='home';location.href=u.href;break}
+ case 'endTrial':{const u=new URL(location.href);u.searchParams.delete('demo');u.searchParams.delete('look');u.hash='home';location.href=u.href;break}
  case 'toggle':{let t=$('video');if(t.paused)t.play().catch(()=>{});else t.pause();break}
  case 'home':case 'album':go(cmd);break
  case 'pick':pick(n);break

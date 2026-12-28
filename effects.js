@@ -126,7 +126,7 @@ const FX = (()=>{
    <header>${btn('fx:leave',icon('back',24),'circle','返回')}<b>牌桌演出</b><nav>${controls()}</nav></header>
    <div class="studio-scene">
     <button type="button" class="model${whole?' whole':''}" data-go="fx:smile" aria-label="轻触苏曼，看她眨眼回应">${sceneArt()}</button>
-    <div class="lens">${btn('fx:zoom',icon('lens',17)+(whole?'近景':'全身'))}</div>
+    <div class="lens">${btn('fx:zoom',icon('lens',17)+(whole?'近景':'全身'))}${btn('fx:photo',icon('expand',16)+'大图','','全屏查看苏曼')}</div>
     <div class="looks">${dress.map((d,i)=>slot('dress'+i,d,i===outfit)).join('')}</div>
     <div class="studio-caption"><div><b>苏曼 <span>·　${moods[labMood]}</span></b><p>${line}</p></div></div>
    </div>
@@ -208,6 +208,7 @@ const FX = (()=>{
   if(a.startsWith('cue'))return demo(+a.slice(-1))
   if(a==='tour')return tour()
   if(a==='smile')return surprise()
+  if(a==='photo'){Portrait.open(0,outfit);return}
   if(a==='zoom'){whole=!whole;updateScene();return}
   if(a.startsWith('mood'))return setMood(+a.slice(-1))
   if(a.startsWith('dress')){outfit=+a.slice(-1);updateScene()}

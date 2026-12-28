@@ -1,5 +1,9 @@
 const $=s=>document.querySelector(s), root=$('#page'), dlg=$('#overlay')
 const patterns={
+ expand:'M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5',
+ collapse:'M9 4v5H4m11-5v5h5M9 20v-5H4m11 5v-5h5',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',
+ portrait:'M3 8h3l2-4h8l2 4h3v12H3ZM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z',
  lens:'M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5m-5-3a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
  pause:'M8 5v14M16 5v14',
  heart:'M12 21 3.8 13C-3 5 6 0 12 6 18 0 27 5 20.2 13Z',
@@ -54,8 +58,9 @@ function go(to,replace=false){
  render()
 }
 function render(){
- FX.stop();clearTimeout(timer)
+ Portrait.dispose();FX.stop();clearTimeout(timer)
  let route=location.hash.slice(1)
+ if(Portrait.readRoute(route))return
  if(route==='showcase'){view='showcase';FX.studio();return}
  view=['table','album'].includes(route)?route:'home'
  if(view==='table'){
@@ -82,7 +87,8 @@ function home(){
  root.className='home'
  root.innerHTML=`<div class="cover"><img src="${pic(i)}" alt="${c.name}"></div>
  <header><h1><img src="assets/logo.webp" alt="爱情公寓麻将"><em>成人版</em></h1><nav>${trying?btn('endTrial','退出试打','pill'):skip()}${help()}${btn('settings',icon('settings',19),'circle','设置')}</nav></header>
- <div class="intro"><div class="room"><i></i> ROOM ${c.room} <i></i></div>
+ <div class="intro"><div class="featured"><div class="room"><i></i> ROOM ${c.room} <i></i></div>
+ ${btn('fx:visit',icon('sparkle',17)+'表情与特效','stage-link','苏曼表情与特效演示')}${btn('photo',icon('expand',16)+'看大图','photo-link','全屏查看'+c.name)}</div>
  <div class="heroName"><strong>${c.name}</strong><span>${c.job}　·　${c.age} 岁</span></div>
  ${btn('say',icon('chat',20)+'<span>'+(talkIndex%2?chatAt(i,u.v).speech:c.line)+'</span>','line')}
  <div class="homeLove">${open?icon('heart',18)+'<b>好感度</b><strong>'+u.v+'</strong><small>/ 100</small>'+bar(u.v)+'<span>'+STAGES[stage(u.v)]+'</span>':icon('lock',16)+'任一搭档首次满好感，可按顺序解锁'}</div>
@@ -360,16 +366,18 @@ function board(){
  <div class="hand">${mine.h.map((t,n)=>tile(t,(n===selected?'raised ':'')+(m.drawn!=null&&n===mine.h.length-1?'drawn':''),n)).join('')}</div>
  <div class="quick">${btn('rules','计分规则')}${btn('auto',S.fast?'恢复常速':'加速对局')}${btn('win',icon('skip',14)+'跳过 · 直接赢')}</div></div>`
 }
+let closer=matchMedia('(max-width:800px)').matches
+try{const pref=localStorage.getItem('mahjong-camera');if(pref!==null)closer=pref==='near'}catch{}
 function table(){
  const c=who(),u=user(),g=game(),s=stage(u.v),v=u.v
  root.className='table'
  let next=s<5?LEVELS[s+1]+' 点解锁 '+GIFTS[s+1]+' · 差 '+(LEVELS[s+1]-v)+' 点':g.target>0?'本局胜利解锁《'+c.films[g.target][0]+'》':'倾心已达成 · 约会影集 '+u.films.length+' / 4'
  if(g.done){result();return}
  root.innerHTML=`<header>${back()}<div class="love"><div>${icon('heart',19)}<b>${c.name}</b> <span>好感度 <strong>${v}</strong> / 100</span><i>${STAGES[s]}</i></div>${bar(v)}${btn('moments',next+icon('next',14),'ahead')}</div>${skip('跳过')}</header>
- <div class="stage"><div class="figure">${S.id===0?FX.body(v,g.face):`<img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">`}
+ <div class="stage${closer?' nearer':''}"><div class="figure">${S.id===0?FX.body(v,g.face):`<img alt="${c.name} · ${v<40?'日常外套':v<80?'外套滑肩':c.dress}" src="${bodyArt(c.id,v)}">`}
  ${[2,4,3,5,v<20?0:1].map((k,j)=>btn('touch:'+k,'','zone z'+j,touchNames[k])).join('')}</div>
  <button class="bubble${S.id===0?' with-face':''}" data-go="chat">${S.id===0?FX.portrait(g.face):''}<b>${g.tone} ${icon('chat',13)}</b><p>${g.speech}</p>${g.feedback?'<small>'+g.feedback+'</small>':''}</button>
- <div class="interact">${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
+ <div class="interact">${btn('photo',icon('expand',16)+'大图','glass bigview','全屏查看'+c.name)}${btn('waist',icon('lens',17)+(closer?'全身':'半身'),'glass')}${btn('moments',icon('heart',17)+'互动','glass')}${btn('album',icon('film',17)+'影集','glass')}${FX.side(S.id===0)}</div>
  </div>${board()}`
  FX.preferences();schedule()
 }
@@ -441,6 +449,8 @@ function act(a){
  FX.stop()
  switch(cmd){
  case 'fx':FX.act(val);break
+ case 'photo':Portrait.open();break
+ case 'waist':closer=!closer;try{localStorage.setItem('mahjong-camera',closer?'near':'far')}catch{}table();break
  case 'endTrial':{const u=new URL(location.href);u.searchParams.delete('demo');u.hash='home';location.href=u.href;break}
  case 'toggle':{let t=$('video');if(t.paused)t.play().catch(()=>{});else t.pause();break}
  case 'home':case 'album':go(cmd);break
